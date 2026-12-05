@@ -88,18 +88,29 @@ object PlaceStore {
         return Place(name, Double.fromBits(p.getLong("place_lat", 0)), Double.fromBits(p.getLong("place_lon", 0)))
     }
 
-    fun save(ctx: Context, place: Place) {
+    /** [gps] = the place follows the phone: it is looked up again at every start. */
+    fun save(ctx: Context, place: Place, gps: Boolean = false) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString("place_name", place.name)
             .putLong("place_lat", place.lat.toRawBits())
             .putLong("place_lon", place.lon.toRawBits())
+            .putBoolean("place_gps", gps)
             .apply()
+    }
+
+    fun followsPhone(ctx: Context) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("place_gps", false)
+
+    /** The permission question is asked once by itself; after that only the search row asks. */
+    fun askedForLocation(ctx: Context) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("asked_location", false)
+
+    fun markAskedForLocation(ctx: Context) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("asked_location", true).apply()
     }
 }
 
 /** Full-screen search: type, pick a result, done. Back or a tap outside the list cancels. */
 @Composable
-fun PlaceSearchOverlay(onPick: (Place) -> Unit, onClose: () -> Unit) {
+fun PlaceSearchOverlay(onPick: (Place) -> Unit, onMyLocation: () -> Unit, onClose: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<PlaceHit>>(emptyList()) }
     var note by remember { mutableStateOf("Type a town, city or ski resort") }
@@ -143,6 +154,15 @@ fun PlaceSearchOverlay(onPick: (Place) -> Unit, onClose: () -> Unit) {
                 ),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Color(0x4438BDF8), RoundedCornerShape(18.dp))
+                    .clickable { onMyLocation() }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Text("Use my location", color = Ice.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("Your phone's approximate position", color = Ice.Pale, fontSize = 13.sp)
+            }
             if (note.isNotEmpty()) Text(note, color = Ice.Pale, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(hits) { h ->

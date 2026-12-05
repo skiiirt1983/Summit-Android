@@ -1,6 +1,11 @@
 package app.summit.weather
 
 import android.content.res.Configuration
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,6 +63,35 @@ fun WeatherHome() {
     var weather by remember { mutableStateOf<Weather?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val scope = rememberCoroutineScope()
+
+    // "My location": look the phone up, save it as a place that follows the phone.
+    fun useMyLocation(announce: Boolean) {
+        scope.launch {
+            val p = myLocation(ctx)
+            if (p != null) {
+                PlaceStore.save(ctx, p, gps = true)
+                place = p
+            } else if (announce) {
+                Toast.makeText(ctx, "Couldn't get your location. Is location switched on?", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    val permissionAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) useMyLocation(announce = true)
+    }
+    fun requestMyLocation() {
+        if (hasLocationPermission(ctx)) useMyLocation(announce = true) else permissionAsk.launch(LOCATION_PERMISSION)
+    }
+
+    LaunchedEffect(Unit) {
+        if (PlaceStore.followsPhone(ctx)) {
+            if (hasLocationPermission(ctx)) useMyLocation(announce = false)
+        } else if (!PlaceStore.askedForLocation(ctx)) {
+            PlaceStore.markAskedForLocation(ctx)
+            permissionAsk.launch(LOCATION_PERMISSION)
+        }
+    }
 
     LaunchedEffect(place) {
         while (true) {
@@ -140,6 +174,10 @@ fun WeatherHome() {
                     PlaceStore.save(ctx, p)
                     place = p
                     searching = false
+                },
+                onMyLocation = {
+                    searching = false
+                    requestMyLocation()
                 },
                 onClose = { searching = false },
             )
