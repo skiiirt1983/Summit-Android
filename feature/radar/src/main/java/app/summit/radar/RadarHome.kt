@@ -92,6 +92,8 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
     var loading by remember { mutableStateOf(false) }
     var idx by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(true) }
+    var expanded by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = expanded) { expanded = false }
     val borders = remember { Borders.load(ctx) }
 
     LaunchedEffect(place.lat, place.lon, range, active) {
@@ -150,7 +152,10 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
                 }
             }
             val map: @Composable () -> Unit = {
-                GlassCard(hz, Modifier.width(mapSize).height(mapSize), index = 0, inset = 6.dp) {
+                GlassCard(
+                    hz, Modifier.width(mapSize).height(mapSize).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = true },
+                    index = 0, inset = 6.dp,
+                ) {
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp))) {
                         MapCanvas(if (showTerrain) terrainImage else null, images.getOrNull(idx), cur?.rangeKm ?: range, ringsOn, fitted)
                     }
@@ -206,6 +211,33 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
             }
         }
         SettingsCorner(onOpenSettings)
+        if (expanded) {
+            // Tap the map: it fills the window, like the opened graphs. Tap again (or Back) to return.
+            Box(
+                Modifier.fillMaxSize().background(Color(0xD9030A14)).windowInsetsPadding(WindowInsets.safeDrawing)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = false },
+                contentAlignment = Alignment.Center,
+            ) {
+                BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
+                    val side = minOf(maxWidth, maxHeight)
+                    GlassCard(hz, Modifier.size(side), index = 0, inset = 6.dp) {
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp))) {
+                            MapCanvas(if (showTerrain) terrainImage else null, images.getOrNull(idx), cur?.rangeKm ?: range, ringsOn, fitted)
+                            val f = cur?.frames?.getOrNull(idx)
+                            if (f != null && cur != null) {
+                                val k = ((f.time.epochSecond - cur.latest.epochSecond) / 60).toInt()
+                                val rel = if (k == 0) "Now" else if (k < 0) "${-k} min ago" else "in $k min"
+                                Text(
+                                    (if (f.forecast) "Forecast " else "") + f.time.atZone(ZoneId.systemDefault()).format(clock) + "  -  " + rel,
+                                    color = if (f.forecast) Ice.Amber else Ice.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).background(Color(0x99061426), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
