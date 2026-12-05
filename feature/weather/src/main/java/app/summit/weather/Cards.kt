@@ -21,7 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -44,7 +47,7 @@ import androidx.compose.ui.unit.sp
 import app.summit.core.GlassCard
 import app.summit.core.Ice
 import app.summit.core.LocalCompact
-import dev.chrisbanes.haze.HazeState
+import app.summit.core.AuroraState
 import java.time.LocalDate
 import java.time.format.TextStyle as DateTextStyle
 import java.util.Locale
@@ -82,21 +85,28 @@ private fun Big(text: String, size: Int = 44, color: Color = Ice.White) {
 private fun Sub(text: String, color: Color = Ice.Pale, size: Int = 13) =
     Text(text, color = color, fontSize = size.sp)
 
+/**
+ * A looping 0..1 value, returned as State so it is read while DRAWING (not composing): the card
+ * is not rebuilt every frame. Quantised to about 30 steps a second so a 120 Hz screen is not
+ * asked to redraw every card (and re-blur its glass) 120 times a second.
+ */
 @Composable
-private fun loop(ms: Int, reverse: Boolean = false): Float {
+private fun loop(ms: Int, reverse: Boolean = false): State<Float> {
+    if (!app.summit.core.Perf.animations) return remember { androidx.compose.runtime.mutableFloatStateOf(0.3f) }
     val t = rememberInfiniteTransition(label = "loop")
-    val v by t.animateFloat(
+    val v = t.animateFloat(
         0f, 1f,
         infiniteRepeatable(tween(ms, easing = LinearEasing), if (reverse) RepeatMode.Reverse else RepeatMode.Restart),
         label = "v",
     )
-    return v
+    val steps = (ms * 30 / 1000).coerceAtLeast(2)
+    return remember { derivedStateOf { (v.value * steps).toInt() / steps.toFloat() } }
 }
 
 // ---------- 1. Sun (replaces the clock) ----------
 
 @Composable
-fun SunCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) =
+fun SunCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) =
     GlassCard(hz, modifier, "Sun", index) {
         Canvas(Modifier.fillMaxSize().padding(bottom = 34.dp)) {
             val r = min(size.width / 2f - 6f, size.height * 0.95f)
@@ -132,7 +142,7 @@ fun SunCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) =
 // ---------- 2. Date ----------
 
 @Composable
-fun DateCard(hz: HazeState, modifier: Modifier, index: Int) {
+fun DateCard(hz: AuroraState, modifier: Modifier, index: Int) {
     val d = LocalDate.now()
     GlassCard(hz, modifier, null, index) {
         Column(Modifier.align(Alignment.CenterStart)) {
@@ -154,7 +164,7 @@ fun DateCard(hz: HazeState, modifier: Modifier, index: Int) {
 // ---------- 3. Temperature ----------
 
 @Composable
-fun TemperatureCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) =
+fun TemperatureCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) =
     GlassCard(hz, modifier, "Temperature", index) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -177,7 +187,7 @@ fun TemperatureCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) =
 // ---------- 4. Feels like ----------
 
 @Composable
-fun FeelsLikeCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
+fun FeelsLikeCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
     val f = w.feelsC
     val label = when {
         f < -20 -> "Dangerously cold"; f < -10 -> "Very cold"; f < 0 -> "Cold"; f < 10 -> "Chilly"
@@ -216,7 +226,7 @@ private fun DrawScope.cloud(cx: Float, cy: Float, wd: Float, top: Color, bottom:
 }
 
 @Composable
-fun CloudCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
+fun CloudCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
     val drift = loop(9000, reverse = true)
     val cover = w.cloud / 100f
     GlassCard(hz, modifier, "Cloud cover", index) {
@@ -227,7 +237,7 @@ fun CloudCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
             val obscured = 1f - 0.8f * (cover * 1.2f).coerceIn(0f, 1f) // clouds dim the sun
             drawCircle(Brush.radialGradient(listOf(sunCol.copy(alpha = 0.65f * obscured), Color.Transparent), sun, s * 0.40f), s * 0.40f, sun)
             // slowly turning rays
-            rotate(drift * 45f, sun) {
+            rotate(drift.value * 45f, sun) {
                 for (i in 0 until 8) rotate(i * 45f, sun) {
                     drawLine(sunCol.copy(alpha = 0.55f * obscured), Offset(sun.x, sun.y - s * 0.17f), Offset(sun.x, sun.y - s * 0.24f), 3.5f, StrokeCap.Round)
                 }
@@ -237,7 +247,7 @@ fun CloudCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
             val topC = Ice.Pale.copy(red = Ice.Pale.red * dark, green = Ice.Pale.green * dark, blue = Ice.Pale.blue * dark)
             val botC = Color(0xFF64748B)
             val slide = (1f - cover) * s * 0.55f
-            val sway = (drift - 0.5f) * s * 0.07f
+            val sway = (drift.value - 0.5f) * s * 0.07f
             cloud(s * 0.46f + slide + sway, size.height * 0.46f, s * 1.00f, topC, botC, (cover * 2.2f).coerceIn(0f, 0.95f))
             cloud(s * 0.72f + slide * 1.3f - sway, size.height * 0.60f, s * 0.80f, topC, botC, (cover * 1.8f - 0.2f).coerceIn(0f, 0.95f))
             cloud(s * 0.40f + slide * 1.6f + sway, size.height * 0.34f, s * 0.70f, topC, botC, (cover * 1.8f - 0.5f).coerceIn(0f, 0.95f))
@@ -249,7 +259,7 @@ fun CloudCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
 // ---------- 6. Precipitation ----------
 
 @Composable
-fun PrecipCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
+fun PrecipCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
     val fall = loop(1100)
     val waveP = loop(3600)
     val level = (w.precipProb / 100f * 0.6f + (w.precipMm.toFloat().coerceAtMost(5f) / 5f) * 0.4f).coerceIn(0f, 1f)
@@ -260,7 +270,7 @@ fun PrecipCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
             for (i in 0 until streaks) {
                 val seed = (i * 0.6180339f) % 1f
                 val x = seed * size.width * 1.1f - 10f
-                val phase = (fall + (i * 0.37f) % 1f) % 1f
+                val phase = (fall.value + (i * 0.37f) % 1f) % 1f
                 val y = phase * (waveTop + 30f) - 20f
                 if (y < waveTop) {
                     val len = 16f + (i % 3) * 6f
@@ -272,7 +282,7 @@ fun PrecipCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
                 moveTo(0f, size.height)
                 var x = 0f
                 while (x <= size.width + 6f) {
-                    lineTo(x, waveTop + amp * sin((x / size.width) * 6.28f * 1.5f + waveP * 6.28f))
+                    lineTo(x, waveTop + amp * sin((x / size.width) * 6.28f * 1.5f + waveP.value * 6.28f))
                     x += 6f
                 }
                 lineTo(size.width, size.height); close()
@@ -280,9 +290,9 @@ fun PrecipCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
             drawPath(path, Brush.verticalGradient(listOf(Ice.Cyan.copy(alpha = 0.85f), Ice.Blue.copy(alpha = 0.9f)), startY = waveTop - amp, endY = size.height))
             val crest = Path().apply {
                 var x = 0f
-                moveTo(0f, waveTop + amp * sin(waveP * 6.28f))
+                moveTo(0f, waveTop + amp * sin(waveP.value * 6.28f))
                 while (x <= size.width + 6f) {
-                    lineTo(x, waveTop + amp * sin((x / size.width) * 6.28f * 1.5f + waveP * 6.28f)); x += 6f
+                    lineTo(x, waveTop + amp * sin((x / size.width) * 6.28f * 1.5f + waveP.value * 6.28f)); x += 6f
                 }
             }
             drawPath(crest, Ice.Glow, style = Stroke(3f, cap = StrokeCap.Round))
@@ -297,7 +307,7 @@ fun PrecipCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
 // ---------- 7. Visibility ----------
 
 @Composable
-fun VisibilityCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
+fun VisibilityCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
     val km = w.visibilityM / 1000.0
     val lit = ceil((km / 20.0).coerceIn(0.0, 1.0) * 6).toInt().coerceAtLeast(if (km > 0.05) 1 else 0)
     GlassCard(hz, modifier, "Visibility", index) {
@@ -328,7 +338,7 @@ fun VisibilityCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
 // ---------- 8. Wind ----------
 
 @Composable
-fun WindCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
+fun WindCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
     val measurer = rememberTextMeasurer()
     GlassCard(hz, modifier, "Wind", index) {
         Canvas(Modifier.fillMaxSize()) {
@@ -366,7 +376,7 @@ fun WindCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
 // ---------- 9. UV index ----------
 
 @Composable
-fun UvCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
+fun UvCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
     val label = when {
         w.uv < 3 -> "Low"; w.uv < 6 -> "Moderate"; w.uv < 8 -> "High"; w.uv < 11 -> "Very high"; else -> "Extreme"
     }
@@ -392,7 +402,7 @@ fun UvCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
 // ---------- 10. Humidity ----------
 
 @Composable
-fun HumidityCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
+fun HumidityCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
     val waveP = loop(3000)
     val level = w.humidity / 100f
     GlassCard(hz, modifier, "Humidity", index) {
@@ -406,7 +416,7 @@ fun HumidityCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
                     val wave = Path().apply {
                         moveTo(0f, size.height)
                         var x = 0f
-                        while (x <= size.width + 4f) { lineTo(x, top + amp * sin((x / size.width) * 6.28f + waveP * 6.28f)); x += 4f }
+                        while (x <= size.width + 4f) { lineTo(x, top + amp * sin((x / size.width) * 6.28f + waveP.value * 6.28f)); x += 4f }
                         lineTo(size.width, size.height); close()
                     }
                     drawPath(wave, Brush.verticalGradient(listOf(Ice.Pale.copy(alpha = 0.9f), Ice.Blue), startY = top, endY = size.height))

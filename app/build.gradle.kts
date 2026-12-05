@@ -13,6 +13,16 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+    buildTypes {
+        // Debug builds run Compose unoptimised and are noticeably choppy. Judge smoothness on
+        // release. Signed with the debug key so it installs straight over the debug build.
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

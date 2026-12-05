@@ -1,46 +1,55 @@
 package app.summit.weather
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.content.res.Configuration
-import androidx.compose.ui.Alignment
 import app.summit.core.AuroraBackground
 import app.summit.core.Dim
-import app.summit.core.LocalCompact
 import app.summit.core.Ice
-import dev.chrisbanes.haze.rememberHazeState
+import app.summit.core.LocalCompact
+import app.summit.core.rememberAuroraState
 import kotlinx.coroutines.delay
 
-/** The Weather home: ten frosted cards, 2 columns in portrait, 5 in landscape. */
+/**
+ * The Weather home: ten frosted cards, 2 columns in portrait, 5 in landscape.
+ *
+ * Deliberately NOT a lazy grid: ten cards are cheap, and keeping all of them alive means
+ * nothing is built while scrolling and rotating only reflows the same cards (a lazy grid
+ * built the two off-screen cards fresh on rotation and replayed their entrance).
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WeatherHome(place: Place = DefaultPlace) {
-    val hz = rememberHazeState()
+    val hz = rememberAuroraState()
     var weather by remember { mutableStateOf<Weather?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -68,49 +77,52 @@ fun WeatherHome(place: Place = DefaultPlace) {
                 modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),
             )
         } else {
-            val cols = if (landscape) 5 else 2
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            // Landscape: exactly two rows that fill the screen under a one-line header (no scrolling).
-            // Portrait: square cards in a scrolling column.
-            val headerH = 40.dp
-            androidx.compose.runtime.CompositionLocalProvider(LocalCompact provides landscape) {
-            val landscapeCardH = ((maxHeight - Dim.screenPad * 2 - headerH - Dim.gap) / 2).coerceAtLeast(120.dp)
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(cols),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(Dim.screenPad),
-                horizontalArrangement = Arrangement.spacedBy(Dim.gap),
-                verticalArrangement = Arrangement.spacedBy(Dim.gap),
-            ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    if (landscape) {
-                        Row(Modifier.height(headerH), verticalAlignment = Alignment.CenterVertically) {
-                            Text(w.place, color = Ice.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                            Text("   ${describe(w.code)}", color = Ice.Pale, fontSize = 16.sp)
-                            if (error != null) Text("   Offline - last reading", color = Ice.Amber, fontSize = 12.sp)
+                val cols = if (landscape) 5 else 2
+                val headerH = 40.dp
+                // 1 dp of slack per card: pixel rounding of N exact widths can overflow the row and wrap
+                val cardW = (maxWidth - Dim.screenPad * 2 - Dim.gap * (cols - 1)) / cols - 1.dp
+                // Landscape: two rows that fill the screen under a one-line header.
+                // Portrait: square cards in a scrolling column.
+                val landscapeCardH = ((maxHeight - Dim.screenPad * 2 - headerH - Dim.gap) / 2).coerceAtLeast(120.dp)
+                val m = Modifier.width(cardW).then(
+                    if (landscape) Modifier.height(landscapeCardH) else Modifier.aspectRatio(1f),
+                )
+                CompositionLocalProvider(LocalCompact provides landscape) {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dim.screenPad),
+                    ) {
+                        if (landscape) {
+                            Row(Modifier.height(headerH), verticalAlignment = Alignment.CenterVertically) {
+                                Text(w.place, color = Ice.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                Text("   ${describe(w.code)}", color = Ice.Pale, fontSize = 16.sp)
+                                if (error != null) Text("   Offline - last reading", color = Ice.Amber, fontSize = 12.sp)
+                            }
+                        } else {
+                            Column(Modifier.padding(bottom = 6.dp)) {
+                                Text(w.place, color = Ice.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                                Text(describe(w.code), color = Ice.Pale, fontSize = 16.sp)
+                                if (error != null) Text("Offline - showing the last reading", color = Ice.Amber, fontSize = 12.sp)
+                            }
                         }
-                    } else {
-                        Column(Modifier.padding(bottom = 6.dp)) {
-                            Text(w.place, color = Ice.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                            Text(describe(w.code), color = Ice.Pale, fontSize = 16.sp)
-                            if (error != null) Text("Offline - showing the last reading", color = Ice.Amber, fontSize = 12.sp)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(Dim.gap),
+                            verticalArrangement = Arrangement.spacedBy(Dim.gap),
+                            maxItemsInEachRow = cols,
+                        ) {
+                            SunCard(w, hz, m, 0)
+                            DateCard(hz, m, 1)
+                            TemperatureCard(w, hz, m, 2)
+                            FeelsLikeCard(w, hz, m, 3)
+                            CloudCard(w, hz, m, 4)
+                            PrecipCard(w, hz, m, 5)
+                            VisibilityCard(w, hz, m, 6)
+                            WindCard(w, hz, m, 7)
+                            UvCard(w, hz, m, 8)
+                            HumidityCard(w, hz, m, 9)
                         }
                     }
                 }
-                val m = if (landscape) Modifier.height(landscapeCardH) else Modifier.aspectRatio(1f)
-                // keys make Compose remember each card's saved state while it is scrolled away
-                item(key = "sun") { SunCard(w, hz, m, 0) }
-                item(key = "date") { DateCard(hz, m, 1) }
-                item(key = "temp") { TemperatureCard(w, hz, m, 2) }
-                item(key = "feels") { FeelsLikeCard(w, hz, m, 3) }
-                item(key = "cloud") { CloudCard(w, hz, m, 4) }
-                item(key = "precip") { PrecipCard(w, hz, m, 5) }
-                item(key = "vis") { VisibilityCard(w, hz, m, 6) }
-                item(key = "wind") { WindCard(w, hz, m, 7) }
-                item(key = "uv") { UvCard(w, hz, m, 8) }
-                item(key = "humidity") { HumidityCard(w, hz, m, 9) }
-            }
-            }
             }
         }
     }
