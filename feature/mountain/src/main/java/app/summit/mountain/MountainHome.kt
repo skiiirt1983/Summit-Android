@@ -1,7 +1,17 @@
 package app.summit.mountain
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -95,6 +105,9 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
     val pinned = ResortStore.pinned
     val resort = remember(place, pinned, resorts) { pinned ?: ResortStore.nearest(resorts, place) }
     var searching by remember { mutableStateOf(false) }
+    var headsOpen by remember { mutableStateOf(false) }
+    val headsP by animateFloatAsState(if (headsOpen) 1f else 0f, tween(380, easing = FastOutSlowInEasing), label = "heads")
+    BackHandler(enabled = headsOpen) { headsOpen = false }
     var data by remember { mutableStateOf<Mountain?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val hz = rememberAuroraState()
@@ -131,7 +144,7 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                 val small = Modifier.width(cardW).aspectRatio(1f)
                 val top = d.bands.first()
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    Modifier.fillMaxSize().graphicsLayer { alpha = 1f - headsP * 0.98f }.verticalScroll(rememberScrollState())
                         .padding(start = Dim.screenPad, end = Dim.screenPad, bottom = Dim.screenPad),
                 ) {
                     Column(Modifier.height(headerH).clickable { searching = true }, verticalArrangement = Arrangement.Center) {
@@ -142,17 +155,9 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                     }
                     notice(d.resort, place, pinned != null, SharedPlace.following)?.let { Notice(it, onOpenSettings) }
 
-                    // The mountain with a reading chip at each height
-                    GlassCard(hz, Modifier.fillMaxWidth().height(if (landscape) 260.dp else 360.dp), index = 0, inset = 6.dp) {
-                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(Dim.cardRadius - 6.dp))) {
-                        MountainArt(d.resort.name, d.bands[d.bands.size / 2].code, d.isDay)
-                        Column(
-                            Modifier.fillMaxSize().padding(10.dp),
-                            verticalArrangement = if (d.bands.size > 1) Arrangement.SpaceBetween else Arrangement.Center,
-                        ) {
-                            d.bands.forEach { BandChip(it) }
-                        }
-                        }
+                    // The mountain, to scale, with a reading at each height placed on its slope
+                    GlassCard(hz, Modifier.fillMaxWidth().height(if (landscape) 290.dp else 400.dp), index = 0, inset = 6.dp) {
+                        HeroMountain(d, animate = headsP < 0.05f)
                     }
 
                     FlowRow(
@@ -185,6 +190,15 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                         SnowGraph(d.days)
                     }
                 }
+                if (headsP > 0.01f) {
+                    Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { headsOpen = false })
+                    CardDots(8, Modifier.fillMaxSize().graphicsLayer { alpha = headsP })
+                }
+                HeadsUpDrawer(
+                    lines = d.heads, resortName = d.resort.name, progress = headsP,
+                    panelWidth = minOf(maxWidth * 0.80f, 440.dp), onToggle = { headsOpen = !headsOpen },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = headerH),
+                )
             }
         }
         if (searching) {
@@ -250,23 +264,68 @@ private fun Stat(value: String, unit: String, note: String) {
     }
 }
 
+private val ChipW = 198.dp
+private val ChipH = 54.dp
+private val ChipMargin = 10.dp
+
+/**
+ * The mountain with its three readings. Each reading sits at the row of its own elevation (the base on the foot line,
+ * the summit on the peak, the middle halfway up) and a line with a dot joins it to that spot on the slope.
+ */
 @Composable
-private fun BandChip(b: Band) {
-    Row(
-        Modifier.background(Color(0x99061426), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(deg(b.tempC), color = Ice.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Column(Modifier.padding(start = 10.dp)) {
-            Text(
-                b.label.uppercase() + (b.elevationM?.let { "  $it m" } ?: ""),
-                color = Ice.Cyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
-            )
-            Text("Feels ${deg(b.feelsC)}  -  wind ${b.windKmh.roundToInt()} km/h", color = Ice.Pale, fontSize = 12.sp)
+private fun HeroMountain(d: Mountain, animate: Boolean) {
+    BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(Dim.cardRadius - 6.dp))) {
+        val density = LocalDensity.current
+        val wPx = constraints.maxWidth.toFloat()
+        val hPx = constraints.maxHeight.toFloat()
+        val lo = d.resort.lo
+        val hi = d.resort.hi
+        val drop = if (lo != null && hi != null) hi - lo else 700
+        val shape = remember(d.resort.name, wPx, hPx, drop) { MountainShape(d.resort.name, wPx, hPx, drop) }
+        MountainArt(shape, d.bands[d.bands.size / 2].code, d.light, d.fall, animate)
+
+        val chipWPx = with(density) { ChipW.toPx() }
+        val chipHPx = with(density) { ChipH.toPx() }
+        val marginPx = with(density) { ChipMargin.toPx() }
+        // the row of each reading's elevation, and where its chip sits (kept inside the picture)
+        val spots = d.bands.map { b ->
+            val y = if (b.elevationM != null && lo != null && hi != null) shape.yFor(b.elevationM, lo, hi) else (shape.summitY + shape.footY) / 2f
+            y to y.coerceIn(chipHPx / 2 + marginPx, hPx - chipHPx / 2 - marginPx)
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            spots.forEach { (y, cy) ->
+                val dotX = max(shape.flankX(y), marginPx + chipWPx + 18.dp.toPx())
+                val from = Offset(marginPx + chipWPx, cy)
+                drawLine(Color.White.copy(alpha = 0.55f), from, Offset(dotX, y), strokeWidth = 1.2.dp.toPx())
+                drawCircle(Color(0xFF38BDF8).copy(alpha = 0.35f), 9.dp.toPx(), Offset(dotX, y))
+                drawCircle(Color.White, 4.dp.toPx(), Offset(dotX, y))
+            }
+        }
+        d.bands.forEachIndexed { i, b ->
+            Box(
+                Modifier.offset { IntOffset(marginPx.roundToInt(), (spots[i].second - chipHPx / 2).roundToInt()) }
+                    .width(ChipW).height(ChipH),
+            ) { BandChip(b) }
         }
     }
 }
 
+@Composable
+private fun BandChip(b: Band) {
+    Row(
+        Modifier.fillMaxSize().background(Color(0xB3061426), RoundedCornerShape(16.dp)).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(deg(b.tempC), color = Ice.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Column(Modifier.padding(start = 8.dp)) {
+            Text(
+                b.label.uppercase() + (b.elevationM?.let { "  $it m" } ?: ""),
+                color = Ice.Cyan, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, maxLines = 1,
+            )
+            Text("Feels ${deg(b.feelsC)}  -  ${b.windKmh.roundToInt()} km/h", color = Ice.Pale, fontSize = 11.sp, maxLines = 1)
+        }
+    }
+}
 /** Daily snowfall bars: the three days before today dimmer, today outlined, the rest of the week ahead. */
 @Composable
 private fun SnowGraph(days: List<SnowDay>) {

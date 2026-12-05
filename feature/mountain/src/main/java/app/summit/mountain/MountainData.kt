@@ -14,6 +14,7 @@ import kotlinx.coroutines.coroutineScope
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.LocalDateTime
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -40,6 +41,9 @@ data class Mountain(
     val freezingLevelM: Int?,
     val snowDepthCm: Double?,
     val days: List<SnowDay>,        // 3 days back, today, then the days ahead
+    val light: SkyLight,            // dawn, day, dusk or night at the resort
+    val fall: Int,                  // 0 light, 1 steady, 2 heavy snow (for the falling-snow effect)
+    val heads: List<HeadsLine>,     // what a skier should know about the next 24 hours
 )
 
 object MountainRepository {
@@ -77,6 +81,11 @@ object MountainRepository {
                 d.getJSONArray("temperature_2m_min").optDouble(it, 0.0), dt.getString(it) == today,
             )
         }
+        val todayIdx = days.indexOfFirst { it.isToday }.coerceAtLeast(0)
+        fun dayTime(key: String) = runCatching { LocalDateTime.parse(d.getJSONArray(key).getString(todayIdx)) }.getOrNull()
+        val isDay = mid.getJSONObject("current").optInt("is_day", 1) == 1
+        val light = skyLight(LocalDateTime.parse(now), dayTime("sunrise"), dayTime("sunset"), isDay)
+        val midCode = mid.getJSONObject("current").optInt("weather_code", 0)
         Mountain(
             resort = r,
             bands = bands,
@@ -86,6 +95,9 @@ object MountainRepository {
             freezingLevelM = fl.takeIf { !it.isNaN() }?.roundToInt(),
             snowDepthCm = depth?.takeIf { !it.isNaN() }?.times(100),
             days = days,
+            light = light,
+            fall = snowFall(midCode),
+            heads = buildHeads(levels.map { it.second }, answers, idx, dayTime("sunrise"), dayTime("sunset")),
         )
     }
 
@@ -101,8 +113,8 @@ object MountainRepository {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${r.lat}&longitude=${r.lon}" +
             (if (elevation != null) "&elevation=$elevation" else "") +
             "&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,weather_code,is_day" +
-            "&hourly=snowfall,freezing_level_height,snow_depth" +
-            "&daily=snowfall_sum,temperature_2m_max,temperature_2m_min" +
+            "&hourly=snowfall,freezing_level_height,snow_depth,rain,showers,wind_gusts_10m" +
+            "&daily=snowfall_sum,temperature_2m_max,temperature_2m_min,sunrise,sunset" +
             "&past_days=3&forecast_days=8&timezone=auto"
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 15_000
