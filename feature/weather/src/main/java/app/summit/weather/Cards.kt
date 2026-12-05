@@ -299,7 +299,7 @@ fun PrecipCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
         }
         Column(Modifier.align(Alignment.TopStart)) {
             Big("${w.precipProb}%", 38)
-            Sub(if (w.precipMm > 0.0) "%.1f mm now".format(w.precipMm) else "Chance today", size = 12)
+            Sub(if (w.precipMm > 0.0) (if (app.summit.core.Units.inches) "%.2f in now".format(app.summit.core.Units.rain(w.precipMm)) else "%.1f mm now".format(w.precipMm)) else "Chance today", size = 12)
         }
     }
 }
@@ -329,8 +329,8 @@ fun VisibilityCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) 
             }
         }
         Row(Modifier.align(Alignment.BottomStart), verticalAlignment = Alignment.Bottom) {
-            Big(if (km >= 10) "%.0f".format(km) else "%.1f".format(km), 32)
-            Sub(" km", size = 14)
+            Big(app.summit.core.Units.dist(km).let { if (it >= 10) "%.0f".format(it) else "%.1f".format(it) }, 32)
+            Sub(" ${app.summit.core.Units.distUnit}", size = 14)
         }
     }
 }
@@ -367,8 +367,8 @@ fun WindCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
             }
         }
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-            Big("${w.windKmh.roundToInt()}", 26)
-            Sub("km/h ${compass(w.windDir)}", size = 10)
+            Big("${app.summit.core.Units.speed(w.windKmh).roundToInt()}", 26)
+            Sub("${app.summit.core.Units.speedUnit} ${compass(w.windDir)}", size = 10)
         }
     }
 }

@@ -68,6 +68,7 @@ fun SettingsOverlay(
             SharedPlace.problem?.let {
                 Text(it, color = Ice.Amber, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp))
             }
+            UnitsBlock()
             DeveloperBlock()
             Text(
                 "Weather: Open-Meteo.com (CC BY 4.0). Ski areas: OpenSkiMap / OpenStreetMap contributors (ODbL).",
@@ -114,6 +115,44 @@ private fun Chips(options: List<String>, selected: String, onPick: (String) -> U
                 modifier = Modifier.background(if (on) Ice.Cyan else Color(0x33A8D8FF), RoundedCornerShape(14.dp))
                     .clickable { onPick(o) }.padding(horizontal = 14.dp, vertical = 8.dp),
             )
+        }
+    }
+}
+
+/** One choice per measurement. The °C/°F button on the pages sets all of them at once; they can then be mixed here. */
+@Composable
+private fun UnitsBlock() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = 6.dp)) {
+            Text("UNITS", color = Ice.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+            Text("Pick each one, or use the °C / °F button on a page to switch them all.", color = Ice.Pale, fontSize = 13.sp)
+        }
+        UnitRow("Temperature", "°C", "°F", app.summit.core.Units.fahrenheit) { app.summit.core.Units.setTemp(ctx, it) }
+        UnitRow("Wind", "km/h", "mph", app.summit.core.Units.mph) { app.summit.core.Units.setWind(ctx, it) }
+        UnitRow("Snow and rain", "cm / mm", "in", app.summit.core.Units.inches) { app.summit.core.Units.setSnow(ctx, it) }
+        UnitRow("Heights", "m", "ft", app.summit.core.Units.feet) { app.summit.core.Units.setHeight(ctx, it) }
+        UnitRow("Distance and visibility", "km", "mi", app.summit.core.Units.miles) { app.summit.core.Units.setDistance(ctx, it) }
+        UnitRow("Pressure", "kPa", "inHg", app.summit.core.Units.inHg) { app.summit.core.Units.setPressure(ctx, it) }
+    }
+}
+
+@Composable
+private fun UnitRow(label: String, first: String, second: String, secondOn: Boolean, onPick: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Color(0x33A8D8FF), RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Ice.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(first to false, second to true).forEach { (name, v) ->
+                val on = secondOn == v
+                Text(
+                    name, color = if (on) Color(0xFF031018) else Ice.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.background(if (on) Ice.Cyan else Color(0x33A8D8FF), RoundedCornerShape(14.dp))
+                        .clickable { onPick(v) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
         }
     }
 }

@@ -85,10 +85,10 @@ internal fun buildHeads(
         var best = 0.0
         var bestAt = idx
         for (i in idx until minOf(end, gusts.length())) if (gusts.optDouble(i, 0.0) > best) { best = gusts.optDouble(i, 0.0); bestAt = i }
-        lines += if (best >= 70) HeadsLine("Gusts to ${best.roundToInt()}\u00A0km/h ${whenText(bestAt)}: lifts could be held", 2)
-        else HeadsLine("Summit gusts up to ${best.roundToInt()}\u00A0km/h", 0)
+        lines += if (best >= 70) HeadsLine("Gusts to ${app.summit.core.Units.speed(best).roundToInt()}\u00A0${app.summit.core.Units.speedUnit} ${whenText(bestAt)}: lifts could be held", 2)
+        else HeadsLine("Summit gusts up to ${app.summit.core.Units.speed(best).roundToInt()}\u00A0${app.summit.core.Units.speedUnit}", 0)
     }
-    if (lo <= hi) lines += HeadsLine("Freezing level ${lo.roundToInt()} m to ${hi.roundToInt()} m", 0)
+    if (lo <= hi) lines += HeadsLine("Freezing level ${app.summit.core.Units.len(lo).roundToInt()} ${app.summit.core.Units.lenUnit} to ${app.summit.core.Units.len(hi).roundToInt()} ${app.summit.core.Units.lenUnit}", 0)
     if (sunrise != null) lines += HeadsLine("Sunrise ${sunrise.format(clockFmt)}", 3)
     if (sunset != null) lines += HeadsLine("Sunset ${sunset.format(clockFmt)}", 3)
     return lines

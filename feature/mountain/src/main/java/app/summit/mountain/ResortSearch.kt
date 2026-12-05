@@ -83,7 +83,7 @@ fun ResortSearchOverlay(resorts: List<Resort>, onPick: (Resort) -> Unit, onClose
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
                         Text(r.name, color = Ice.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        val elev = if (r.lo != null && r.hi != null) "  -  ${r.lo} to ${r.hi} m" else ""
+                        val elev = if (r.lo != null && r.hi != null) "  -  ${app.summit.core.Units.len(r.lo!!.toDouble()).toInt()} to ${app.summit.core.Units.len(r.hi!!.toDouble()).toInt()} ${app.summit.core.Units.lenUnit}" else ""
                         Text("${if (r.region == "BC") "British Columbia" else "Alberta"}$elev", color = Ice.Pale, fontSize = 13.sp)
                     }
                 }

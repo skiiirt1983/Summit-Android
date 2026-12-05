@@ -55,7 +55,7 @@ data class Mountain(
     val days: List<SnowDay>,        // 3 days back, today, then the days ahead
     val light: SkyLight,            // dawn, day, dusk or night at the resort
     val fall: Int,                  // 0 light, 1 steady, 2 heavy snow (for the falling-snow effect)
-    val heads: List<HeadsLine>,     // what a skier should know about the next 24 hours
+    val heads: () -> List<HeadsLine>, // what a skier should know about the next 24 hours (built when shown, in the chosen units)
     val hourly: Hourly,
 )
 
@@ -125,7 +125,7 @@ object MountainRepository {
             days = days,
             light = light,
             fall = snowFall(midCode),
-            heads = buildHeads(levels.map { it.second }, answers, idx, dayTime("sunrise"), dayTime("sunset")),
+            heads = { buildHeads(levels.map { it.second }, answers, idx, dayTime("sunrise"), dayTime("sunset")) },
             hourly = hourlySeries,
         )
     }

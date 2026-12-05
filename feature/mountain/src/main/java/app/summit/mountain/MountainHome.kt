@@ -84,7 +84,10 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private fun cm(v: Double) = if (v < 0.5) "0" else if (v < 10) "%.1f".format(v).removeSuffix(".0") else "${v.roundToInt()}"
+private fun cm(v: Double): String {
+    val x = app.summit.core.Units.snow(v)
+    return if (x < (if (app.summit.core.Units.inches) 0.2 else 0.5)) "0" else if (x < 10) "%.1f".format(x).removeSuffix(".0") else "${x.roundToInt()}"
+}
 private fun deg(v: Double) = "${app.summit.core.Units.t(v).roundToInt()}°"
 
 internal fun compass(d: Int): String {
@@ -168,14 +171,14 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                 val cardW = (maxWidth - Dim.screenPad * 2 - Dim.gap * (cols - 1)) / cols - 1.dp
                 val small = Modifier.width(cardW).aspectRatio(1f)
                 val top = d.bands.first()
-                val tiles = remember(d, app.summit.core.Units.fahrenheit) { buildTiles(d) }
+                val tiles = remember(d, app.summit.core.Units.key) { buildTiles(d) }
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                         .padding(start = Dim.screenPad, end = Dim.screenPad, bottom = Dim.screenPad),
                 ) {
                     Column(Modifier.height(headerH).clickable { searching = true }, verticalArrangement = Arrangement.Center) {
                         Text(d.resort.name, color = Ice.White, fontSize = if (landscape) 26.sp else 30.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        val range = if (d.resort.lo != null && d.resort.hi != null) "${d.resort.lo} to ${d.resort.hi} m  -  " else ""
+                        val range = if (d.resort.lo != null && d.resort.hi != null) "${app.summit.core.Units.len(d.resort.lo!!.toDouble()).roundToInt()} to ${app.summit.core.Units.len(d.resort.hi!!.toDouble()).roundToInt()} ${app.summit.core.Units.lenUnit}  -  " else ""
                         Text(range + describe(d.bands[d.bands.size / 2].code), color = Ice.Pale, fontSize = 16.sp)
                         if (error != null) Text("Offline - showing the last reading", color = Ice.Amber, fontSize = 12.sp)
                     }
@@ -192,17 +195,16 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                         verticalArrangement = Arrangement.spacedBy(Dim.gap),
                         maxItemsInEachRow = cols,
                     ) {
-                        GlassCard(hz, small, "Snow, last 24 h", 1) { Stat(cm(d.snowLast24Cm), " cm", "Fell in the past day") }
-                        GlassCard(hz, small, "Snow, next 24 h", 2) { Stat(cm(d.snowNext24Cm), " cm", "Forecast") }
+                        GlassCard(hz, small, "Snow, last 24 h", 1) { Stat(cm(d.snowLast24Cm), " ${app.summit.core.Units.snowUnit}", "Fell in the past day") }
+                        GlassCard(hz, small, "Snow, next 24 h", 2) { Stat(cm(d.snowNext24Cm), " ${app.summit.core.Units.snowUnit}", "Forecast") }
                         GlassCard(hz, small, "Freezing level", 3) {
                             val f = d.freezingLevelM
-                            Stat(f?.toString() ?: "-", " m", freezingNote(f, d))
+                            Stat(f?.let { app.summit.core.Units.len(it.toDouble()).roundToInt().toString() } ?: "-", " ${app.summit.core.Units.lenUnit}", freezingNote(f, d))
                         }
                         val hr = d.hourly
-                        GlassCard(hz, small, "Pressure", 8) { Stat(hr.now(hr.pressure)?.let { "%.1f".format(it) } ?: "-", " kPa", "Sea level") }
                         GlassCard(hz, small, "Humidity", 9) { Stat(hr.now(hr.humidity)?.let { "${it.roundToInt()}" } ?: "-", " %", "Relative") }
                         GlassCard(hz, small, "Cloud cover", 11) { Stat(hr.now(hr.cloud)?.let { "${it.roundToInt()}" } ?: "-", " %", "Of the sky") }
-                        GlassCard(hz, small, "Peak gust, 24 h", 12) { Stat(hr.peak(hr.gust)?.let { "${it.roundToInt()}" } ?: "-", " km/h", "At the summit") }
+                        GlassCard(hz, small, "Peak gust, 24 h", 12) { Stat(hr.peak(hr.gust)?.let { "${app.summit.core.Units.speed(it).roundToInt()}" } ?: "-", " ${app.summit.core.Units.speedUnit}", "At the summit") }
                         GlassCard(hz, small, "Today", 13) {
                             val td = d.days.firstOrNull { it.isToday }
                             Stat(td?.let { deg(it.hiC) } ?: "-", "", td?.let { "Low ${deg(it.loC)}" } ?: "")
@@ -211,7 +213,7 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                             val next = d.days.filter { it.date > (d.days.firstOrNull { x -> x.isToday }?.date ?: "") && it.snowCm >= 1.0 }
                                 .maxByOrNull { it.snowCm }
                             if (next == null) Stat("None", "", "No real snow in the forecast")
-                            else Stat(cm(next.snowCm), " cm", dayName(next.date))
+                            else Stat(cm(next.snowCm), " ${app.summit.core.Units.snowUnit}", dayName(next.date))
                         }
                     }
 
@@ -258,10 +260,12 @@ private fun notice(r: Resort, place: Place, pinned: Boolean, following: Boolean)
     SharedPlace.problem?.let { return it }
     // A ski area or place the user chose by hand is a decision, not a mismatch: no distance warning.
     if (pinned || !following) return null
-    val km = distanceKm(r.lat, r.lon, place.lat, place.lon).roundToInt()
-    if (km <= 60) return null
-    return if (pinned) "Showing ${r.name}, $km km from ${place.name}."
-    else "The nearest ski area to ${place.name} is $km km away."
+    val raw = distanceKm(r.lat, r.lon, place.lat, place.lon)
+    if (raw <= 60) return null
+    val km = app.summit.core.Units.dist(raw).roundToInt()
+    val u = app.summit.core.Units.distUnit
+    return if (pinned) "Showing ${r.name}, $km $u from ${place.name}."
+    else "The nearest ski area to ${place.name} is $km $u away."
 }
 
 @Composable
@@ -355,7 +359,7 @@ private fun HeroMountain(d: Mountain, animate: Boolean, headsP: Float, onToggle:
             ) { BandChip(b) }
         }
         // The Heads Up slides out of the tile's right edge over the mountain; only this tile changes, not the page.
-        if (headsP > 0.01f) HeadsUpPanel(d.heads, d.resort.name, headsP, onClose = onToggle)
+        if (headsP > 0.01f) HeadsUpPanel(remember(d, app.summit.core.Units.key) { d.heads() }, d.resort.name, headsP, onClose = onToggle)
         Goggles(Modifier.align(Alignment.TopEnd).padding(top = GoggleTop, end = GoggleEnd), onToggle)
     }
 }
@@ -369,10 +373,10 @@ private fun BandChip(b: Band) {
         Text(deg(b.tempC), color = Ice.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         Column(Modifier.padding(start = 8.dp)) {
             Text(
-                b.label.uppercase() + (b.elevationM?.let { "  $it m" } ?: ""),
+                b.label.uppercase() + (b.elevationM?.let { "  ${app.summit.core.Units.len(it.toDouble()).roundToInt()} ${app.summit.core.Units.lenUnit}" } ?: ""),
                 color = Ice.Cyan, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, maxLines = 1,
             )
-            Text("Feels ${deg(b.feelsC)}  -  ${b.windKmh.roundToInt()} km/h", color = Ice.Pale, fontSize = 11.sp, maxLines = 1)
+            Text("Feels ${deg(b.feelsC)}  -  ${app.summit.core.Units.speed(b.windKmh).roundToInt()} ${app.summit.core.Units.speedUnit}", color = Ice.Pale, fontSize = 11.sp, maxLines = 1)
         }
     }
 }

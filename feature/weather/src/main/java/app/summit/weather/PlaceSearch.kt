@@ -82,7 +82,7 @@ object PlaceSearch {
             val name = fix?.first ?: o.getString("name")
             val detail = fix?.second ?: listOf(o.optString("admin1"), o.optString("country"))
                 .filter { it.isNotBlank() }.joinToString(", ")
-            val elev = if (o.has("elevation")) "  -  ${o.getDouble("elevation").toInt()} m" else ""
+            val elev = if (o.has("elevation")) "  -  ${app.summit.core.Units.len(o.getDouble("elevation")).toInt()} ${app.summit.core.Units.lenUnit}" else ""
             PlaceHit(Place(name, o.getDouble("latitude"), o.getDouble("longitude")), detail + elev)
         }
     }
@@ -121,7 +121,7 @@ object PlaceStore {
 /** A ski area from the bundled OpenSkiMap list (assets/resorts.json, made by tools/make_resorts.py). */
 data class Resort(val name: String, val region: String, val lat: Double, val lon: Double, val lo: Int?, val hi: Int?) {
     fun hit(): PlaceHit {
-        val elev = if (lo != null && hi != null) "  -  $lo to $hi m" else ""
+        val elev = if (lo != null && hi != null) "  -  ${app.summit.core.Units.len(lo.toDouble()).toInt()} to ${app.summit.core.Units.len(hi.toDouble()).toInt()} ${app.summit.core.Units.lenUnit}" else ""
         return PlaceHit(Place(name, lat, lon), "Ski resort, $region$elev")
     }
 }
