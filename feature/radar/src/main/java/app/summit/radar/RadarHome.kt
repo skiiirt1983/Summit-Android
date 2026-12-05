@@ -69,11 +69,13 @@ private val clock = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 
 private fun loadRange(ctx: Context) = ctx.getSharedPreferences("summit_radar", Context.MODE_PRIVATE).getInt("range", 200)
 private fun saveRange(ctx: Context, r: Int) = ctx.getSharedPreferences("summit_radar", Context.MODE_PRIVATE).edit().putInt("range", r).apply()
+private fun loadFlag(ctx: Context, k: String) = ctx.getSharedPreferences("summit_radar", Context.MODE_PRIVATE).getBoolean(k, true)
+private fun saveFlag(ctx: Context, k: String, v: Boolean) = ctx.getSharedPreferences("summit_radar", Context.MODE_PRIVATE).edit().putBoolean(k, v).apply()
 
 /**
  * The Radar page: the last hour of rain and snow and the next hour (the weather service's own extrapolation) looping over
- * shaded relief around the place, with rings for distance. [active] is true while this page is the one on screen: nothing is
- * downloaded before that.
+ * shaded relief around the place, with rings for distance and dashed (country) and dotted (province, state) borders. [active]
+ * is true while this page is the one on screen: nothing is downloaded before that.
  */
 @Composable
 fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
@@ -82,11 +84,15 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val place = SharedPlace.place
     var range by remember { mutableIntStateOf(loadRange(ctx)) }
+    var terrainOn by remember { mutableStateOf(loadFlag(ctx, "terrain")) }
+    var ringsOn by remember { mutableStateOf(loadFlag(ctx, "rings")) }
     var set by remember { mutableStateOf<RadarSet?>(null) }
+    var terrain by remember { mutableStateOf<Terrain?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var idx by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(true) }
+    val borders = remember { Borders.load(ctx) }
 
     LaunchedEffect(place.lat, place.lon, range, active) {
         if (!active) return@LaunchedEffect
@@ -105,6 +111,13 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
             }
         }
     }
+    // The terrain picture is fetched only while it is switched on, once per place and range.
+    LaunchedEffect(place.lat, place.lon, range, terrainOn, active) {
+        if (!active || !terrainOn) return@LaunchedEffect
+        val t = terrain
+        if (t != null && t.lat == place.lat && t.lon == place.lon && t.rangeKm == range) return@LaunchedEffect
+        terrain = RadarData.loadTerrain(place.lat, place.lon, range)
+    }
     val cur = set
     val n = cur?.frames?.size ?: 0
     LaunchedEffect(cur, playing, active) {
@@ -115,58 +128,79 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
         }
     }
     val images = remember(cur) { cur?.frames?.map { f -> f.rain?.asImageBitmap() to f.snow?.asImageBitmap() } ?: emptyList() }
-    val terrain = remember(cur) { cur?.terrain?.asImageBitmap() }
+    val terrainImage = remember(terrain) { terrain?.bitmap?.asImageBitmap() }
+    val fitted = remember(cur) {
+        cur?.let { s ->
+            val box = RadarData.box(s.lat, s.lon, s.rangeKm)
+            Borders.fit(borders.international, box) to Borders.fit(borders.provincial, box)
+        }
+    }
+    val showTerrain = terrainOn && cur != null && terrain != null && terrain!!.lat == cur.lat && terrain!!.lon == cur.lon && terrain!!.rangeKm == cur.rangeKm
 
     Box(Modifier.fillMaxSize()) {
         AuroraBackground(hz)
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val headerH = if (landscape) 64.dp else 104.dp
-            val mapSize = if (landscape) (maxHeight - headerH - Dim.screenPad).coerceAtMost(maxWidth * 0.6f) else maxWidth - Dim.screenPad * 2
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dim.screenPad)) {
-                Column(Modifier.height(headerH), verticalArrangement = Arrangement.Center) {
+            // The map is as big as the screen allows: the full height in landscape, the full width in portrait.
+            val mapSize = if (landscape) (maxHeight - 12.dp).coerceAtMost(maxWidth - 240.dp) else maxWidth - Dim.screenPad * 2
+            val title: @Composable (Modifier) -> Unit = { mod ->
+                Column(mod, verticalArrangement = Arrangement.Center) {
                     Text("Radar", color = Ice.White, fontSize = if (landscape) 26.sp else 30.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text(place.name + "  -  " + Units.dist(range.toDouble()).roundToInt() + " " + Units.distUnit, color = Ice.Pale, fontSize = 16.sp, maxLines = 1)
                 }
-                val map: @Composable () -> Unit = {
-                    GlassCard(hz, Modifier.width(mapSize).height(mapSize), index = 0, inset = 6.dp) {
-                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp))) {
-                            MapCanvas(terrain, images.getOrNull(idx), range)
-                            val f = cur?.frames?.getOrNull(idx)
-                            if (f != null) {
-                                val k = ((f.time.epochSecond - cur.latest.epochSecond) / 60).toInt()
-                                val rel = if (k == 0) "Now" else if (k < 0) "${-k} min ago" else "in $k min"
-                                Column(Modifier.align(Alignment.TopStart).padding(12.dp).background(Color(0x99061426), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                    Text(if (f.forecast) "FORECAST" else "OBSERVED", color = if (f.forecast) Ice.Amber else Ice.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                                    Text(f.time.atZone(ZoneId.systemDefault()).format(clock) + "  -  " + rel, color = Ice.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                            if (cur != null && cur.allBlank) {
-                                Text("No rain or snow within ${Units.dist(range.toDouble()).roundToInt()} ${Units.distUnit}", color = Ice.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp).background(Color(0x99061426), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp))
-                            }
-                            if (cur == null || loading) {
-                                Text(if (cur == null && error != null) "$error\nRetrying..." else "Loading radar...", color = Ice.Pale, fontSize = 13.sp,
-                                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).background(Color(0x99061426), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp))
-                            }
-                        }
+            }
+            val map: @Composable () -> Unit = {
+                GlassCard(hz, Modifier.width(mapSize).height(mapSize), index = 0, inset = 6.dp) {
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp))) {
+                        MapCanvas(if (showTerrain) terrainImage else null, images.getOrNull(idx), cur?.rangeKm ?: range, ringsOn, fitted)
                     }
                 }
-                val controls: @Composable (Modifier) -> Unit = { mod ->
-                    Column(mod, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Pill(if (playing) "Pause" else "Play", on = false) { playing = !playing }
-                                            RANGES.forEach { r -> Pill("${Units.dist(r.toDouble()).roundToInt()} ${Units.distUnit}", on = r == range) { range = r; saveRange(ctx, r) } }
+            }
+            val controls: @Composable (Modifier) -> Unit = { mod ->
+                Column(mod, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Pill(if (playing) "Pause" else "Play", on = false) { playing = !playing }
+                        RANGES.forEach { r -> Pill("${Units.dist(r.toDouble()).roundToInt()} ${Units.distUnit}", on = r == range) { range = r; saveRange(ctx, r) } }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Pill("Terrain", on = terrainOn) { terrainOn = !terrainOn; saveFlag(ctx, "terrain", terrainOn) }
+                        Pill("Rings", on = ringsOn) { ringsOn = !ringsOn; saveFlag(ctx, "rings", ringsOn) }
+                    }
+                    // What the picture shows, kept off the map so the map stays for the radar
+                    val f = cur?.frames?.getOrNull(idx)
+                    Column {
+                        if (f != null && cur != null) {
+                            val k = ((f.time.epochSecond - cur.latest.epochSecond) / 60).toInt()
+                            val rel = if (k == 0) "Now" else if (k < 0) "${-k} min ago" else "in $k min"
+                            Text(if (f.forecast) "FORECAST" else "OBSERVED", color = if (f.forecast) Ice.Amber else Ice.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Text(f.time.atZone(ZoneId.systemDefault()).format(clock) + "  -  " + rel, color = Ice.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        Scrubber(cur?.frames?.map { it.forecast } ?: emptyList(), idx) { i -> playing = false; idx = i }
-                        Text(
-                            "Radar: Environment Canada and NOAA (Open Government Licence - Canada). Terrain: NASA GIBS. The next hour is the weather service's own extrapolation of the last pictures.",
-                            color = Ice.Pale.copy(alpha = 0.6f), fontSize = 11.sp,
-                        )
+                        val status = when {
+                            cur == null && error != null -> "$error - retrying..."
+                            cur == null || loading -> "Loading radar..."
+                            cur.allBlank -> "No rain or snow within ${Units.dist(cur.rangeKm.toDouble()).roundToInt()} ${Units.distUnit}"
+                            else -> null
+                        }
+                        if (status != null) Text(status, color = Ice.Pale, fontSize = 13.sp)
+                    }
+                    Scrubber(cur?.frames?.map { it.forecast } ?: emptyList(), idx) { i -> playing = false; idx = i }
+                    Text(
+                        "Radar: Environment Canada and NOAA (Open Government Licence - Canada). Terrain: NASA GIBS. Borders: Natural Earth. The next hour is the weather service's own extrapolation of the last pictures.",
+                        color = Ice.Pale.copy(alpha = 0.6f), fontSize = 11.sp,
+                    )
+                }
+            }
+            if (landscape) {
+                Row(Modifier.fillMaxSize().padding(horizontal = Dim.screenPad, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(Dim.gap)) {
+                    map()
+                    Column(Modifier.weight(1f).fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.gap)) {
+                        title(Modifier.padding(end = 130.dp))
+                        controls(Modifier.fillMaxWidth())
                     }
                 }
-                if (landscape) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Dim.gap)) { map(); controls(Modifier.weight(1f)) }
-                } else {
+            } else {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dim.screenPad)) {
+                    title(Modifier.height(headerH))
                     map(); Box(Modifier.height(Dim.gap)); controls(Modifier.fillMaxWidth()); Box(Modifier.height(Dim.screenPad + 24.dp))
                 }
             }
@@ -176,30 +210,51 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
 }
 
 @Composable
-private fun MapCanvas(terrain: androidx.compose.ui.graphics.ImageBitmap?, frame: Pair<androidx.compose.ui.graphics.ImageBitmap?, androidx.compose.ui.graphics.ImageBitmap?>?, range: Int) {
+private fun MapCanvas(
+    terrain: androidx.compose.ui.graphics.ImageBitmap?,
+    frame: Pair<androidx.compose.ui.graphics.ImageBitmap?, androidx.compose.ui.graphics.ImageBitmap?>?,
+    range: Int, rings: Boolean, borders: Pair<List<FloatArray>, List<FloatArray>>?,
+) {
     Canvas(Modifier.fillMaxSize()) {
         val s = IntSize(size.width.roundToInt(), size.height.roundToInt())
         drawRect(Color(0xFF0A1626))
-        if (terrain != null) drawImage(terrain, dstSize = s, dstOffset = IntOffset.Zero)
-        drawRect(Color(0x66030A14))   // darken the land so the rain stands out
+        if (terrain != null) {
+            drawImage(terrain, dstSize = s, dstOffset = IntOffset.Zero)
+            drawRect(Color(0x66030A14))   // darken the land so the rain stands out
+        }
         frame?.first?.let { drawImage(it, dstSize = s, dstOffset = IntOffset.Zero) }
         frame?.second?.let { drawImage(it, dstSize = s, dstOffset = IntOffset.Zero) }
+        if (borders != null) {
+            fun draw(lines: List<FloatArray>, color: Color, width: Float, effect: androidx.compose.ui.graphics.PathEffect, cap: androidx.compose.ui.graphics.StrokeCap) {
+                val p = androidx.compose.ui.graphics.Path()
+                for (l in lines) {
+                    p.moveTo(l[0] * size.width, l[1] * size.height)
+                    for (i in 2 until l.size step 2) p.lineTo(l[i] * size.width, l[i + 1] * size.height)
+                }
+                drawPath(p, color, style = Stroke(width, cap = cap, pathEffect = effect))
+            }
+            val w = 1.6.dp.toPx()
+            // Provinces and states: dotted. Countries: dashed.
+            draw(borders.second, Color(0xCCFFFFFF), w, androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(0.1f, w * 2.6f)), androidx.compose.ui.graphics.StrokeCap.Round)
+            draw(borders.first, Color(0xF2FFFFFF), w * 1.15f, androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(w * 6f, w * 3.5f)), androidx.compose.ui.graphics.StrokeCap.Butt)
+        }
         val c = Offset(size.width / 2, size.height / 2)
         val half = size.width / 2
-        val ring = Color(0x88DDF2FF)
-        val label = android.graphics.Paint().apply { color = 0xFFDDF2FF.toInt(); textSize = 11.sp.toPx(); isAntiAlias = true; setShadowLayer(4f, 0f, 0f, 0xFF000000.toInt()) }
-        listOf(0.5f, 0.98f).forEach { f ->
-            drawCircle(ring, half * f, c, style = Stroke(1.2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 10f))))
-            val km = (range * f).let { if (f > 0.9f) range.toDouble() else it.toDouble() }
-            val txt = "${Units.dist(km).roundToInt()} ${Units.distUnit}"
-            drawContext.canvas.nativeCanvas.drawText(txt, c.x - label.measureText(txt) / 2, c.y - half * f + 14.dp.toPx(), label)
+        if (rings) {
+            val ring = Color(0x88DDF2FF)
+            val label = android.graphics.Paint().apply { color = 0xFFDDF2FF.toInt(); textSize = 11.sp.toPx(); isAntiAlias = true; setShadowLayer(4f, 0f, 0f, 0xFF000000.toInt()) }
+            listOf(0.5f, 0.98f).forEach { f ->
+                drawCircle(ring, half * f, c, style = Stroke(1.2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4f, 14f)), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                val km = if (f > 0.9f) range.toDouble() else range * f.toDouble()
+                val txt = "${Units.dist(km).roundToInt()} ${Units.distUnit}"
+                drawContext.canvas.nativeCanvas.drawText(txt, c.x - label.measureText(txt) / 2, c.y - half * f + 14.dp.toPx(), label)
+            }
         }
         drawCircle(Color(0xFF031018), 7.dp.toPx(), c)
         drawCircle(Ice.Cyan, 5.dp.toPx(), c)
         drawCircle(Color.White, 2.dp.toPx(), c)
     }
 }
-
 @Composable
 private fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
     Text(

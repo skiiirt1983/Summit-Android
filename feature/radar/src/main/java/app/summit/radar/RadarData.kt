@@ -16,7 +16,9 @@ import kotlin.math.cos
 /** One picture of the loop: observed, or the weather service's own extrapolation of where the rain and snow go next. */
 class RadarFrame(val time: Instant, val forecast: Boolean, val rain: Bitmap?, val snow: Bitmap?, val blank: Boolean)
 
-class RadarSet(val frames: List<RadarFrame>, val terrain: Bitmap?, val latest: Instant, val lat: Double, val lon: Double, val rangeKm: Int) {
+class Terrain(val lat: Double, val lon: Double, val rangeKm: Int, val bitmap: Bitmap)
+
+class RadarSet(val frames: List<RadarFrame>, val latest: Instant, val lat: Double, val lon: Double, val rangeKm: Int) {
     /** True when no frame shows any rain or snow at all. */
     val allBlank: Boolean get() = frames.all { it.blank }
 }
@@ -55,7 +57,7 @@ object RadarData {
     }
 
     /** The box around the place: [rangeKm] each way. Latitude/longitude degrees, equal distance on both sides. */
-    private fun box(lat: Double, lon: Double, rangeKm: Int): DoubleArray {
+    internal fun box(lat: Double, lon: Double, rangeKm: Int): DoubleArray {
         val dLat = rangeKm / 111.0
         val dLon = rangeKm / (111.0 * cos(Math.toRadians(lat)).coerceAtLeast(0.2))
         return doubleArrayOf(lat - dLat, lon - dLon, lat + dLat, lon + dLon)
@@ -66,18 +68,20 @@ object RadarData {
             "&bbox=${b[0]},${b[1]},${b[2]},${b[3]}&width=$PX&height=$PX&format=image/png&transparent=true" +
             (time?.let { "&time=$it" } ?: "")
 
-    suspend fun load(lat: Double, lon: Double, rangeKm: Int, terrainWanted: Boolean = true): RadarSet? = withContext(Dispatchers.IO) {
+    /** The shaded relief with coastlines for the same box, or null if it could not be fetched. */
+    suspend fun loadTerrain(lat: Double, lon: Double, rangeKm: Int): Terrain? = withContext(Dispatchers.IO) {
+        val b = box(lat, lon, rangeKm)
+        // GIBS 1.1.1 order is lon,lat
+        get("$GIBS?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=BlueMarble_ShadedRelief,Coastlines_15m&STYLES=&SRS=EPSG:4326" +
+            "&BBOX=${b[1]},${b[0]},${b[3]},${b[2]}&WIDTH=640&HEIGHT=640&FORMAT=image/jpeg")
+            ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.let { Terrain(lat, lon, rangeKm, it) }
+    }
+
+    suspend fun load(lat: Double, lon: Double, rangeKm: Int): RadarSet? = withContext(Dispatchers.IO) {
         val latest = latest() ?: return@withContext null
         val b = box(lat, lon, rangeKm)
         val pool = Semaphore(4)
         coroutineScope {
-            val terrain = async {
-                if (!terrainWanted) null else pool.withPermit {
-                    // GIBS 1.1.1 order is lon,lat
-                    get("$GIBS?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=BlueMarble_ShadedRelief,Coastlines_15m&STYLES=&SRS=EPSG:4326" +
-                        "&BBOX=${b[1]},${b[0]},${b[3]},${b[2]}&WIDTH=640&HEIGHT=640&FORMAT=image/jpeg")?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-                }
-            }
             val jobs = (-(PAST_FRAMES - 1)..FUTURE_FRAMES).map { k ->
                 async {
                     val t = latest.plusSeconds(k * STEP_MIN * 60L)
@@ -92,7 +96,7 @@ object RadarData {
                 }
             }
             val frames = jobs.map { it.await() }
-            RadarSet(frames, terrain.await(), latest, lat, lon, rangeKm)
+            RadarSet(frames, latest, lat, lon, rangeKm)
         }
     }
 }
