@@ -86,7 +86,7 @@ import kotlin.math.roundToInt
 private fun cm(v: Double) = if (v < 0.5) "0" else if (v < 10) "%.1f".format(v).removeSuffix(".0") else "${v.roundToInt()}"
 private fun deg(v: Double) = "${v.roundToInt()}°"
 
-private fun compass(d: Int): String {
+internal fun compass(d: Int): String {
     val n = listOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
     return n[(((d % 360) + 360) % 360 / 22.5 + 0.5).toInt() % 16]
 }
@@ -197,16 +197,9 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                             val f = d.freezingLevelM
                             Stat(f?.toString() ?: "-", " m", freezingNote(f, d))
                         }
-                        GlassCard(hz, small, if (d.bands.size > 1) "Summit wind" else "Wind", 4) {
-                            Stat("${top.windKmh.roundToInt()}", " km/h", "From the ${compass(top.windDir)}")
-                        }
-                        GlassCard(hz, small, "Snow depth", 5) {
-                            Stat(d.snowDepthCm?.let { cm(it) } ?: "-", " cm", "Model estimate")
-                        }
                         val hr = d.hourly
                         GlassCard(hz, small, "Pressure", 8) { Stat(hr.now(hr.pressure)?.let { "%.1f".format(it) } ?: "-", " kPa", "Sea level") }
                         GlassCard(hz, small, "Humidity", 9) { Stat(hr.now(hr.humidity)?.let { "${it.roundToInt()}" } ?: "-", " %", "Relative") }
-                        GlassCard(hz, small, "Visibility", 10) { Stat(hr.now(hr.visKm)?.let { "${it.roundToInt()}" } ?: "-", " km", "Model estimate") }
                         GlassCard(hz, small, "Cloud cover", 11) { Stat(hr.now(hr.cloud)?.let { "${it.roundToInt()}" } ?: "-", " %", "Of the sky") }
                         GlassCard(hz, small, "Peak gust, 24 h", 12) { Stat(hr.peak(hr.gust)?.let { "${it.roundToInt()}" } ?: "-", " km/h", "At the summit") }
                         GlassCard(hz, small, "Today", 13) {

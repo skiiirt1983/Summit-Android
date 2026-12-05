@@ -83,6 +83,7 @@ internal fun LineChart(
     times: List<LocalDateTime>, nowIdx: Int, lines: List<Line>, big: Boolean,
     bars: Boolean = false, fill: Boolean = false, zeroBase: Boolean = false,
     refs: List<Ref> = emptyList(), range: Pair<Double, Double>? = null, decimals: Int = -1,
+    suffix: String = "", nowLabelSmall: Boolean = false,
 ) {
     val measurer = rememberTextMeasurer()
     Canvas(Modifier.fillMaxSize()) {
@@ -171,6 +172,32 @@ internal fun LineChart(
                 drawPath(p, line.color, style = Stroke(if (big) 2.6.dp.toPx() else 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
+        // The value now: a ringed dot on each line where the "now" line crosses it, with the number beside it
+        if (!bars) {
+            val pts = lines.mapNotNull { l -> l.values.getOrNull(nowIdx)?.let { v -> Triple(yOf(v), l.color, fmt(v)) } }.sortedBy { it.first }
+            val r = if (big) 5.dp.toPx() else 3.5.dp.toPx()
+            pts.forEach { (y, c, _) ->
+                drawCircle(c, r * 0.6f, Offset(nowX, y))
+                drawCircle(Color.White, r, Offset(nowX, y), style = Stroke(if (big) 2.dp.toPx() else 1.5.dp.toPx()))
+            }
+            if (big || nowLabelSmall) {
+                val ts = TextStyle(color = Color.White, fontSize = if (big) 13.sp else 10.sp, fontWeight = FontWeight.Bold)
+                var lastBottom = -1e9f
+                pts.forEach { (y, c, txt) ->
+                    val m = measurer.measure(txt + if (big) suffix else "", ts)
+                    var ty = y - m.size.height / 2f
+                    if (ty < lastBottom + 2f) ty = lastBottom + 2f
+                    ty = ty.coerceIn(0f, size.height - m.size.height)
+                    lastBottom = ty + m.size.height
+                    val tx = (nowX + r + 6.dp.toPx()).coerceAtMost(size.width - m.size.width - 4.dp.toPx())
+                    val bw = m.size.width + 6.dp.toPx()
+                    val bh = m.size.height + 2.dp.toPx()
+                    drawRoundRect(Color(0xE6061426), Offset(tx - 3.dp.toPx(), ty - 1.dp.toPx()), Size(bw, bh), CornerRadius(4.dp.toPx()))
+                    drawRoundRect(c, Offset(tx - 3.dp.toPx(), ty - 1.dp.toPx()), Size(bw, bh), CornerRadius(4.dp.toPx()), style = Stroke(1.dp.toPx()))
+                    drawText(m, topLeft = Offset(tx, ty))
+                }
+            }
+        }
     }
 }
 
@@ -228,25 +255,24 @@ internal fun buildTiles(d: Mountain): List<GraphTile> {
     tiles += GraphTile("Snow by hour", emptyList(), " (cm)") { big -> LineChart(t, n, listOf(Line("Snow", Ice.Cyan, h.snow)), big, bars = true, zeroBase = true) }
     tiles += GraphTile("Temperature",
         d.bands.mapIndexed { i, b -> b.label to bandColors[i.coerceAtMost(2)] }, " (°)") { big ->
-        LineChart(t, n, d.bands.indices.map { Line(d.bands[it].label, bandColors[it.coerceAtMost(2)], h.temp[it]) }, big)
+        LineChart(t, n, d.bands.indices.map { Line(d.bands[it].label, bandColors[it.coerceAtMost(2)], h.temp[it]) }, big, suffix = "°")
     }
     tiles += GraphTile("Freezing level",
         if (single) emptyList() else d.bands.mapIndexed { i, b -> b.label to bandColors[i.coerceAtMost(2)] }, " (m)") { big ->
-        LineChart(t, n, listOf(Line("Freezing level", Mint, h.freezing)), big, fill = true,
+        LineChart(t, n, listOf(Line("Freezing level", Mint, h.freezing)), big, fill = true, suffix = " m",
             refs = d.bands.mapIndexedNotNull { i, b -> b.elevationM?.let { Ref(it.toDouble(), bandColors[i.coerceAtMost(2)]) } })
     }
-    tiles += GraphTile(if (single) "Wind" else "Summit wind", listOf("Wind" to Sky, "Gusts" to Warm, "70 limit" to Rose), " (km/h)") { big ->
-        LineChart(t, n, listOf(Line("Wind", Sky, h.wind), Line("Gusts", Warm, h.gust)), big, zeroBase = true, refs = listOf(Ref(70.0, Rose)))
+    tiles += GraphTile(if (single) "Wind" else "Summit wind", listOf("Wind ${compass(d.bands.first().windDir)}" to Sky, "Gusts" to Warm, "70" to Rose), " (km/h)") { big ->
+        LineChart(t, n, listOf(Line("Wind", Sky, h.wind), Line("Gusts", Warm, h.gust)), big, zeroBase = true, refs = listOf(Ref(70.0, Rose)), suffix = " km/h", nowLabelSmall = true)
     }
     tiles += GraphTile("Feels like", listOf("Air" to Sky, "Feels" to Violet), " (°)") { big ->
-        LineChart(t, n, listOf(Line("Air", Sky, h.temp.first()), Line("Feels", Violet, h.feels)), big)
+        LineChart(t, n, listOf(Line("Air", Sky, h.temp.first()), Line("Feels", Violet, h.feels)), big, suffix = "°")
     }
-    tiles += GraphTile("Pressure", emptyList(), " (kPa)") { big -> LineChart(t, n, listOf(Line("Pressure", Violet, h.pressure)), big, fill = true, decimals = 1) }
-    tiles += GraphTile("Cloud cover", emptyList(), " (%)") { big -> LineChart(t, n, listOf(Line("Cloud", Color(0xFFB8C4D8), h.cloud)), big, fill = true, range = 0.0 to 100.0) }
-    tiles += GraphTile("Precip chance", emptyList(), " (%)") { big -> LineChart(t, n, listOf(Line("Chance", Ice.Cyan, h.precipProb)), big, fill = true, range = 0.0 to 100.0) }
-    tiles += GraphTile("Humidity", emptyList(), " (%)") { big -> LineChart(t, n, listOf(Line("Humidity", Mint, h.humidity)), big, fill = true, range = 0.0 to 100.0) }
-    tiles += GraphTile("Visibility", emptyList(), " (km)") { big -> LineChart(t, n, listOf(Line("Visibility", Warm, h.visKm)), big, fill = true, zeroBase = true) }
-    tiles += GraphTile("Snow depth", emptyList(), " (cm)") { big -> LineChart(t, n, listOf(Line("Depth", Color.White, h.depthCm)), big, fill = true, zeroBase = true) }
+    tiles += GraphTile("Pressure", emptyList(), " (kPa)") { big -> LineChart(t, n, listOf(Line("Pressure", Violet, h.pressure)), big, fill = true, decimals = 1, suffix = " kPa") }
+    tiles += GraphTile("Precip chance", emptyList(), " (%)") { big -> LineChart(t, n, listOf(Line("Chance", Ice.Cyan, h.precipProb)), big, fill = true, range = 0.0 to 100.0, suffix = "%") }
+    tiles += GraphTile("Humidity", emptyList(), " (%)") { big -> LineChart(t, n, listOf(Line("Humidity", Mint, h.humidity)), big, fill = true, range = 0.0 to 100.0, suffix = "%") }
+    tiles += GraphTile("Visibility", emptyList(), " (km)") { big -> LineChart(t, n, listOf(Line("Visibility", Warm, h.visKm)), big, fill = true, zeroBase = true, suffix = " km") }
+    tiles += GraphTile("Snow depth", emptyList(), " (cm)") { big -> LineChart(t, n, listOf(Line("Depth", Color.White, h.depthCm)), big, fill = true, zeroBase = true, suffix = " cm") }
     tiles += GraphTile("Highs and lows", emptyList(), " (°)") { big -> DayRangeChart(d.days, big) }
     return tiles
 }
