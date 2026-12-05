@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import android.os.Build
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import app.summit.core.DevOptions
@@ -155,7 +159,9 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                 modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),
             )
         } else {
-            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            var boxOrigin by remember { mutableStateOf(Offset.Zero) }
+            var heroRect by remember { mutableStateOf(Rect.Zero) }
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).onGloballyPositioned { boxOrigin = it.positionInWindow() }) {
                 val cols = if (landscape) 3 else 2
                 val headerH = if (landscape) 64.dp else 104.dp
                 val cardW = (maxWidth - Dim.screenPad * 2 - Dim.gap * (cols - 1)) / cols - 1.dp
@@ -181,8 +187,8 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                     notice(d.resort, place, pinned != null, SharedPlace.following)?.let { Notice(it, onOpenSettings) }
 
                     // The mountain, to scale, with a reading at each height placed on its slope
-                    GlassCard(hz, Modifier.fillMaxWidth().height(if (landscape) 290.dp else 400.dp), index = 0, inset = 6.dp) {
-                        HeroMountain(d, animate = headsP < 0.05f)
+                    GlassCard(hz, Modifier.fillMaxWidth().height(if (landscape) 290.dp else 400.dp).onGloballyPositioned { heroRect = Rect(it.positionInWindow(), it.size.toSize()) }, index = 0, inset = 6.dp) {
+                        HeroMountain(d, animate = headsP < 0.05f, gogglesHidden = headsP > 0.01f, onGoggles = { headsOpen = true })
                     }
 
                     FlowRow(
@@ -218,12 +224,16 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                 if (headsP > 0.01f) {
                     Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { headsOpen = false })
                 }
-                HeadsUpDrawer(
-                    lines = d.heads, resortName = d.resort.name, progress = headsP,
-                    panelWidth = minOf(maxWidth * 0.80f, 440.dp), onToggle = { headsOpen = !headsOpen },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = headerH),
-                )
-            }
+                if (headsP > 0.01f) {  // the panel covers exactly the mountain tile and slides in from its right edge
+                    val density = LocalDensity.current
+                    Box(
+                        Modifier.offset { IntOffset((heroRect.left - boxOrigin.x).roundToInt(), (heroRect.top - boxOrigin.y).roundToInt()) }
+                            .size(with(density) { heroRect.width.toDp() }, with(density) { heroRect.height.toDp() })
+                            .clip(RoundedCornerShape(Dim.cardRadius)),
+                    ) {
+                        HeadsUpPanel(d.heads, d.resort.name, headsP, onClose = { headsOpen = false })
+                    }
+                }            }
         }
         if (searching) {
             ResortSearchOverlay(
@@ -297,7 +307,7 @@ private val ChipMargin = 10.dp
  * the summit on the peak, the middle halfway up) and a line with a dot joins it to that spot on the slope.
  */
 @Composable
-private fun HeroMountain(d: Mountain, animate: Boolean) {
+private fun HeroMountain(d: Mountain, animate: Boolean, gogglesHidden: Boolean, onGoggles: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(Dim.cardRadius - 6.dp))) {
         val density = LocalDensity.current
         val wPx = constraints.maxWidth.toFloat()
@@ -311,6 +321,7 @@ private fun HeroMountain(d: Mountain, animate: Boolean) {
         val code = when (DevOptions.weather) { "clear" -> 0; "cloudy" -> 2; "overcast" -> 3; "fog" -> 45; "snow" -> 73; "rain" -> 63; else -> d.bands[d.bands.size / 2].code }
         val fall = if (DevOptions.fall >= 0) DevOptions.fall else d.fall
         MountainArt(shape, code, light, fall, animate)
+        Goggles(Modifier.align(Alignment.TopEnd).padding(top = GoggleTop, end = GoggleEnd).graphicsLayer { alpha = if (gogglesHidden) 0f else 1f }, onGoggles)
         if (DevOptions.light != "auto" || DevOptions.weather != "auto") {
             Text("${DevOptions.light} - ${DevOptions.weather}", color = Ice.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).background(Color(0x99061426), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 3.dp))

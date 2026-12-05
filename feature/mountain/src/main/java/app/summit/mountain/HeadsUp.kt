@@ -7,8 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -100,36 +102,31 @@ private fun tint(kind: Int) = when (kind) {
 
 val GoggleGreen = Color(0xFF34D399)
 
-private val GoggleW = 84.dp
-private val EdgeGap = 8.dp  // closed: the goggles sit fully on screen, this far from the right edge
-private val GoggleOverhang = 52.dp  // how much of the goggles hangs out to the left of the panel
+internal val GoggleW = 84.dp
+internal val GoggleTop = 14.dp
+internal val GoggleEnd = 22.dp  // from the tile's right edge: the goggles sit a little inside it
 
 /**
- * The Heads Up pull-out. The goggles peek out of the right edge; tapping them slides the panel in with the goggles
- * perched on its top corner. [progress] is 0 (closed) to 1 (open); the page behind is blurred by the caller.
+ * The Heads Up panel: exactly the size of the mountain tile it covers, sliding in from the tile's right edge. [progress]
+ * is 0 (closed, off to the right) to 1 (open). The goggles stay where they are (top right) and close it again.
  */
 @Composable
-internal fun HeadsUpDrawer(
-    lines: List<HeadsLine>, resortName: String, progress: Float, panelWidth: Dp, onToggle: () -> Unit, modifier: Modifier = Modifier,
-) {
-    val density = LocalDensity.current
-    val panelPx = with(density) { panelWidth.toPx() }
-    // Closed, the goggles sit fully on screen near the right edge; open, they perch on the panel's top-left corner.
-    val closedGogglesPx = with(density) { (panelWidth + GoggleOverhang - GoggleW - EdgeGap).toPx() }
-    Box(modifier.width(panelWidth + GoggleOverhang)) {
-        val panelShape = RoundedCornerShape(topStart = 26.dp, bottomStart = 26.dp)
+internal fun HeadsUpPanel(lines: List<HeadsLine>, resortName: String, progress: Float, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val widthPx = constraints.maxWidth
+        val shape = RoundedCornerShape(26.dp)
         Column(
-            Modifier.padding(start = GoggleOverhang, top = 30.dp).width(panelWidth)
-                .offset { IntOffset(((1f - progress) * panelPx * 1.05f).roundToInt(), 0) }
-                .background(Color(0xF2061426), panelShape)
-                .border(1.dp, GoggleGreen.copy(alpha = 0.40f), panelShape)
-                .padding(start = 20.dp, end = 20.dp, top = 44.dp, bottom = 18.dp),
+            Modifier.fillMaxSize()
+                .offset { IntOffset(((1f - progress) * widthPx).roundToInt(), 0) }
+                .background(Color(0xF2061426), shape)
+                .border(1.dp, GoggleGreen.copy(alpha = 0.45f), shape)
+                .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Column {
+            Column(Modifier.padding(end = GoggleW + GoggleEnd - 6.dp)) {
                 Text("HEADS UP", color = GoggleGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text(resortName, color = Ice.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("The next 24 hours on the mountain", color = Ice.Pale, fontSize = 13.sp)
+                Text(resortName, color = Ice.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 24.sp)
+                Text("Next 24 hours", color = Ice.Pale, fontSize = 13.sp)
             }
             lines.forEach { line ->
                 Row(verticalAlignment = Alignment.Top) {
@@ -138,10 +135,14 @@ internal fun HeadsUpDrawer(
                 }
             }
         }
-        Image(
-            painterResource(R.drawable.ic_drawer_goggles), "Heads up",
-            Modifier.width(GoggleW).offset { IntOffset(((1f - progress) * closedGogglesPx).roundToInt(), 0) }
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onToggle),
-        )
+        Goggles(Modifier.align(Alignment.TopEnd).padding(top = GoggleTop, end = GoggleEnd), onClose)
     }
+}
+
+@Composable
+internal fun Goggles(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Image(
+        painterResource(R.drawable.ic_drawer_goggles), "Heads up",
+        modifier.width(GoggleW).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+    )
 }
