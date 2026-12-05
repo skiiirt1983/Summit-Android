@@ -214,7 +214,7 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
         if (expanded) {
             // Tap the map: it fills the window, like the opened graphs. Tap again (or Back) to return.
             Box(
-                Modifier.fillMaxSize().background(Color(0xD9030A14)).windowInsetsPadding(WindowInsets.safeDrawing)
+                Modifier.fillMaxSize().background(Color(0xFA030A14)).windowInsetsPadding(WindowInsets.safeDrawing)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = false },
                 contentAlignment = Alignment.Center,
             ) {
