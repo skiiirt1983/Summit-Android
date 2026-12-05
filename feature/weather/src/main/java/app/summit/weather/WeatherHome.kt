@@ -1,6 +1,7 @@
 package app.summit.weather
 
 import android.content.res.Configuration
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,7 +50,10 @@ import kotlinx.coroutines.delay
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WeatherHome(place: Place = DefaultPlace) {
+fun WeatherHome() {
+    val ctx = LocalContext.current
+    var place by remember { mutableStateOf(PlaceStore.load(ctx)) }
+    var searching by remember { mutableStateOf(false) }
     val hz = rememberAuroraState()
     var weather by remember { mutableStateOf<Weather?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -79,6 +84,7 @@ fun WeatherHome(place: Place = DefaultPlace) {
         } else {
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 val cols = if (landscape) 5 else 2
+                val openSearch = Modifier.clickable { searching = true }
                 // The header is a band between the status bar (clock) and the tiles, with the
                 // text centred in it vertically.
                 val headerH = if (landscape) 64.dp else 104.dp
@@ -97,13 +103,13 @@ fun WeatherHome(place: Place = DefaultPlace) {
                     ) {
                         if (landscape) {
                             Row(Modifier.height(headerH), verticalAlignment = Alignment.CenterVertically) {
-                                Text(w.place, color = Ice.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                Text(w.place, color = Ice.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = openSearch)
                                 Text("   ${describe(w.code)}", color = Ice.Pale, fontSize = 16.sp)
                                 if (error != null) Text("   Offline - last reading", color = Ice.Amber, fontSize = 12.sp)
                             }
                         } else {
                             Column(Modifier.height(headerH), verticalArrangement = Arrangement.Center) {
-                                Text(w.place, color = Ice.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                                Text(w.place, color = Ice.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = openSearch)
                                 Text(describe(w.code), color = Ice.Pale, fontSize = 16.sp)
                                 if (error != null) Text("Offline - showing the last reading", color = Ice.Amber, fontSize = 12.sp)
                             }
@@ -127,6 +133,16 @@ fun WeatherHome(place: Place = DefaultPlace) {
                     }
                 }
             }
+        }
+        if (searching) {
+            PlaceSearchOverlay(
+                onPick = { p ->
+                    PlaceStore.save(ctx, p)
+                    place = p
+                    searching = false
+                },
+                onClose = { searching = false },
+            )
         }
     }
 }

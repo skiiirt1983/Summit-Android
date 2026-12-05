@@ -1,0 +1,162 @@
+package app.summit.weather
+
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.summit.core.Dim
+import app.summit.core.Ice
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** A search hit: the Place plus the extra text shown under its name. */
+data class PlaceHit(val place: Place, val detail: String)
+
+/** Open-Meteo's free geocoding (no key). Only what is typed is sent. */
+object PlaceSearch {
+    suspend fun search(query: String): List<PlaceHit> = withContext(Dispatchers.IO) {
+        val q = URLEncoder.encode(query.trim(), "UTF-8")
+        val url = "https://geocoding-api.open-meteo.com/v1/search?name=$q&count=8&language=en&format=json"
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 10_000
+        try {
+            if (conn.responseCode != 200) error("Search answered ${conn.responseCode}")
+            parse(conn.inputStream.bufferedReader().readText())
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    fun parse(body: String): List<PlaceHit> {
+        val arr = JSONObject(body).optJSONArray("results") ?: return emptyList()
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            val name = o.getString("name")
+            val detail = listOf(o.optString("admin1"), o.optString("country"))
+                .filter { it.isNotBlank() }.joinToString(", ")
+            val elev = if (o.has("elevation")) "  -  ${o.getDouble("elevation").toInt()} m" else ""
+            PlaceHit(Place(name, o.getDouble("latitude"), o.getDouble("longitude")), detail + elev)
+        }
+    }
+}
+
+/** The chosen place survives restarts. */
+object PlaceStore {
+    private const val FILE = "summit"
+
+    fun load(ctx: Context): Place {
+        val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val name = p.getString("place_name", null) ?: return DefaultPlace
+        return Place(name, Double.fromBits(p.getLong("place_lat", 0)), Double.fromBits(p.getLong("place_lon", 0)))
+    }
+
+    fun save(ctx: Context, place: Place) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString("place_name", place.name)
+            .putLong("place_lat", place.lat.toRawBits())
+            .putLong("place_lon", place.lon.toRawBits())
+            .apply()
+    }
+}
+
+/** Full-screen search: type, pick a result, done. Back or a tap outside the list cancels. */
+@Composable
+fun PlaceSearchOverlay(onPick: (Place) -> Unit, onClose: () -> Unit) {
+    var query by remember { mutableStateOf("") }
+    var hits by remember { mutableStateOf<List<PlaceHit>>(emptyList()) }
+    var note by remember { mutableStateOf("Type a town, city or ski resort") }
+    val focus = remember { FocusRequester() }
+
+    BackHandler(onBack = onClose)
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(query) {
+        if (query.trim().length < 2) {
+            hits = emptyList(); note = "Type a town, city or ski resort"; return@LaunchedEffect
+        }
+        delay(350) // wait for a pause in typing; a new keystroke cancels this
+        try {
+            hits = PlaceSearch.search(query)
+            note = if (hits.isEmpty()) "Nothing found" else ""
+        } catch (e: Exception) {
+            hits = emptyList(); note = "Can't reach the search service"
+        }
+    }
+
+    Box(
+        Modifier.fillMaxSize().background(Color(0xFA030A14))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+    ) {
+        Column(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
+                .padding(horizontal = Dim.screenPad, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                placeholder = { Text("Search place", color = Ice.Pale.copy(alpha = 0.6f)) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                shape = RoundedCornerShape(20.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Ice.White, unfocusedTextColor = Ice.White,
+                    focusedBorderColor = Ice.Cyan, unfocusedBorderColor = Ice.Pale.copy(alpha = 0.4f),
+                    cursorColor = Ice.Cyan,
+                ),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+            if (note.isNotEmpty()) Text(note, color = Ice.Pale, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(hits) { h ->
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(Color(0x33A8D8FF), RoundedCornerShape(18.dp))
+                            .clickable { onPick(h.place) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Text(h.place.name, color = Ice.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        if (h.detail.isNotBlank()) Text(h.detail, color = Ice.Pale, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -16,4 +16,5 @@ android {
 
 dependencies {
     api(project(":core"))
+    implementation(libs.activity.compose)
 }
