@@ -49,6 +49,15 @@ import java.net.URLEncoder
 /** A search hit: the Place plus the extra text shown under its name. */
 data class PlaceHit(val place: Place, val detail: String)
 
+/**
+ * Hand-made names for places whose database names are confusing, keyed by the geocoding id:
+ * id -> (name shown, line under it). Add more as they turn up.
+ */
+private val Renames: Map<Long, Pair<String, String>> = mapOf(
+    6943588L to ("Big White Village" to "Ski resort base, British Columbia"),
+    5901036L to ("Big White Summit" to "Top of the mountain, British Columbia"),
+)
+
 /** Open-Meteo's free geocoding (no key). Only what is typed is sent. */
 object PlaceSearch {
     suspend fun search(query: String): List<PlaceHit> = withContext(Dispatchers.IO) {
@@ -69,8 +78,9 @@ object PlaceSearch {
         val arr = JSONObject(body).optJSONArray("results") ?: return emptyList()
         return (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
-            val name = o.getString("name")
-            val detail = listOf(o.optString("admin1"), o.optString("country"))
+            val fix = Renames[o.optLong("id")]
+            val name = fix?.first ?: o.getString("name")
+            val detail = fix?.second ?: listOf(o.optString("admin1"), o.optString("country"))
                 .filter { it.isNotBlank() }.joinToString(", ")
             val elev = if (o.has("elevation")) "  -  ${o.getDouble("elevation").toInt()} m" else ""
             PlaceHit(Place(name, o.getDouble("latitude"), o.getDouble("longitude")), detail + elev)
