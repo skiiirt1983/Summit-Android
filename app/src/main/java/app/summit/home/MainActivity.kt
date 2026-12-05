@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,6 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.summit.core.Ice
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
+import app.summit.core.Units
 import app.summit.mountain.MountainHome
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
@@ -68,7 +72,8 @@ private enum class Screen { None, Settings, PlaceSearch, ResortSearch }
 @Composable
 private fun Summit() {
     val ctx = LocalContext.current
-    val pager = rememberPagerState { 2 }
+    val pager = rememberPagerState(initialPage = 1) { 2 }
+    Units.init(ctx)
     val location = rememberLocationController()
     val resorts = remember { Resorts.load(ctx) }
     var screen by remember { mutableStateOf(Screen.None) }
@@ -77,7 +82,7 @@ private fun Summit() {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
             if (page == 0) MountainHome(onOpenSettings = { screen = Screen.Settings })
-            else WeatherHome(onMyLocation = location.request)
+            else WeatherHome(onMyLocation = location.request, onOpenSettings = { screen = Screen.Settings })
         }
         Row(
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 6.dp),
@@ -90,14 +95,6 @@ private fun Summit() {
                         .background(if (on) Ice.White else Ice.Pale.copy(alpha = 0.4f), CircleShape),
                 )
             }
-        }
-        // Settings: the full-colour cog (not tinted), top right below the status bar
-        Box(
-            Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 6.dp, end = 12.dp)
-                .size(44.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { screen = Screen.Settings },
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(painterResource(R.drawable.ic_settings_cog), "Settings", Modifier.size(32.dp))
         }
         when (screen) {
             Screen.None -> {}

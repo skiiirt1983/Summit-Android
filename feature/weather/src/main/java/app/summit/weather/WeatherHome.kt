@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import app.summit.core.AuroraBackground
 import app.summit.core.Dim
 import app.summit.core.Ice
+import app.summit.core.SettingsCorner
 import app.summit.core.LocalCompact
 import app.summit.core.rememberAuroraState
 import kotlinx.coroutines.delay
@@ -55,7 +56,7 @@ import kotlinx.coroutines.delay
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WeatherHome(onMyLocation: () -> Unit = {}) {
+fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) {
     val ctx = LocalContext.current
     SharedPlace.init(ctx)
     val place = SharedPlace.place
@@ -140,6 +141,7 @@ fun WeatherHome(onMyLocation: () -> Unit = {}) {
                 }
             }
         }
+        SettingsCorner(onOpenSettings)
         if (searching) {
             PlaceSearchOverlay(
                 onPick = { p ->

@@ -69,6 +69,7 @@ import app.summit.core.AuroraBackground
 import app.summit.core.Dim
 import app.summit.core.GlassCard
 import app.summit.core.Ice
+import app.summit.core.SettingsCorner
 import app.summit.core.AuroraState
 import app.summit.core.rememberAuroraState
 import app.summit.weather.Place
@@ -84,7 +85,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 private fun cm(v: Double) = if (v < 0.5) "0" else if (v < 10) "%.1f".format(v).removeSuffix(".0") else "${v.roundToInt()}"
-private fun deg(v: Double) = "${v.roundToInt()}°"
+private fun deg(v: Double) = "${app.summit.core.Units.t(v).roundToInt()}°"
 
 internal fun compass(d: Int): String {
     val n = listOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
@@ -167,7 +168,7 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                 val cardW = (maxWidth - Dim.screenPad * 2 - Dim.gap * (cols - 1)) / cols - 1.dp
                 val small = Modifier.width(cardW).aspectRatio(1f)
                 val top = d.bands.first()
-                val tiles = remember(d) { buildTiles(d) }
+                val tiles = remember(d, app.summit.core.Units.fahrenheit) { buildTiles(d) }
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                         .padding(start = Dim.screenPad, end = Dim.screenPad, bottom = Dim.screenPad),
@@ -229,6 +230,7 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                 }
             }
         }
+        SettingsCorner(onOpenSettings)
         open?.let { t ->
             Box(
                 Modifier.fillMaxSize().background(Color(0xD9030A14))

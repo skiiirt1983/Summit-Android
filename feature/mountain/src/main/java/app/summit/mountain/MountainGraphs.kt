@@ -33,6 +33,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.summit.core.Ice
+import app.summit.core.Units
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.TextStyle as DateStyle
@@ -245,6 +246,9 @@ internal fun DayRangeChart(days: List<SnowDay>, big: Boolean) {
 /** Every graph tile of the Mountain page, in the order they are shown. */
 internal fun buildTiles(d: Mountain): List<GraphTile> {
     val h = d.hourly
+    fun cv(l: List<Double?>) = l.map { v -> v?.let { Units.t(it) } }
+    val tu = Units.symbol
+    val dayF = d.days.map { it.copy(hiC = Units.t(it.hiC), loC = Units.t(it.loC)) }
     val t = h.times
     val n = h.nowIdx
     val single = d.bands.size == 1
@@ -254,8 +258,8 @@ internal fun buildTiles(d: Mountain): List<GraphTile> {
     tiles += GraphTile("Snow, 10 days", emptyList(), " (cm)") { big -> SnowGraph(d.days, big) }
     tiles += GraphTile("Snow by hour", emptyList(), " (cm)") { big -> LineChart(t, n, listOf(Line("Snow", Ice.Cyan, h.snow)), big, bars = true, zeroBase = true) }
     tiles += GraphTile("Temperature",
-        d.bands.mapIndexed { i, b -> b.label to bandColors[i.coerceAtMost(2)] }, " (°)") { big ->
-        LineChart(t, n, d.bands.indices.map { Line(d.bands[it].label, bandColors[it.coerceAtMost(2)], h.temp[it]) }, big, suffix = "°")
+        d.bands.mapIndexed { i, b -> b.label to bandColors[i.coerceAtMost(2)] }, " ($tu)") { big ->
+        LineChart(t, n, d.bands.indices.map { Line(d.bands[it].label, bandColors[it.coerceAtMost(2)], cv(h.temp[it])) }, big, suffix = "°")
     }
     tiles += GraphTile("Freezing level",
         if (single) emptyList() else d.bands.mapIndexed { i, b -> b.label to bandColors[i.coerceAtMost(2)] }, " (m)") { big ->
@@ -265,14 +269,14 @@ internal fun buildTiles(d: Mountain): List<GraphTile> {
     tiles += GraphTile(if (single) "Wind" else "Summit wind", listOf("Wind ${compass(d.bands.first().windDir)}" to Sky, "Gusts" to Warm, "70" to Rose), " (km/h)") { big ->
         LineChart(t, n, listOf(Line("Wind", Sky, h.wind), Line("Gusts", Warm, h.gust)), big, zeroBase = true, refs = listOf(Ref(70.0, Rose)), suffix = " km/h", nowLabelSmall = true)
     }
-    tiles += GraphTile("Feels like", listOf("Air" to Sky, "Feels" to Violet), " (°)") { big ->
-        LineChart(t, n, listOf(Line("Air", Sky, h.temp.first()), Line("Feels", Violet, h.feels)), big, suffix = "°")
+    tiles += GraphTile("Feels like", listOf("Air" to Sky, "Feels" to Violet), " ($tu)") { big ->
+        LineChart(t, n, listOf(Line("Air", Sky, cv(h.temp.first())), Line("Feels", Violet, cv(h.feels))), big, suffix = "°")
     }
     tiles += GraphTile("Pressure", emptyList(), " (kPa)") { big -> LineChart(t, n, listOf(Line("Pressure", Violet, h.pressure)), big, fill = true, decimals = 1, suffix = " kPa") }
     tiles += GraphTile("Precip chance", emptyList(), " (%)") { big -> LineChart(t, n, listOf(Line("Chance", Ice.Cyan, h.precipProb)), big, fill = true, range = 0.0 to 100.0, suffix = "%") }
     tiles += GraphTile("Humidity", emptyList(), " (%)") { big -> LineChart(t, n, listOf(Line("Humidity", Mint, h.humidity)), big, fill = true, range = 0.0 to 100.0, suffix = "%") }
     tiles += GraphTile("Visibility", emptyList(), " (km)") { big -> LineChart(t, n, listOf(Line("Visibility", Warm, h.visKm)), big, fill = true, zeroBase = true, suffix = " km") }
     tiles += GraphTile("Snow depth", emptyList(), " (cm)") { big -> LineChart(t, n, listOf(Line("Depth", Color.White, h.depthCm)), big, fill = true, zeroBase = true, suffix = " cm") }
-    tiles += GraphTile("Highs and lows", emptyList(), " (°)") { big -> DayRangeChart(d.days, big) }
+    tiles += GraphTile("Highs and lows", emptyList(), " ($tu)") { big -> DayRangeChart(dayF, big) }
     return tiles
 }

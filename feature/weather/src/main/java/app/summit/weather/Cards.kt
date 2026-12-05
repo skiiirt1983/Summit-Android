@@ -61,7 +61,7 @@ import kotlin.math.sin
 
 // ---------- small helpers ----------
 
-private fun deg(v: Double) = "${v.roundToInt()}°"
+private fun deg(v: Double) = "${app.summit.core.Units.t(v).roundToInt()}°"
 
 private fun clock12(min: Int): String {
     val h = (min / 60) % 24
@@ -193,7 +193,7 @@ fun FeelsLikeCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
         f < -20 -> "Dangerously cold"; f < -10 -> "Very cold"; f < 0 -> "Cold"; f < 10 -> "Chilly"
         f < 18 -> "Cool"; f < 25 -> "Comfortable"; f < 30 -> "Warm"; f < 35 -> "Hot"; else -> "Very hot"
     }
-    val delta = (f - w.tempC).roundToInt()
+    val delta = app.summit.core.Units.delta(f - w.tempC).roundToInt()
     val tone = when { f < 0 -> Ice.Cyan; f < 25 -> Ice.Pale; else -> Ice.Amber }
     GlassCard(hz, modifier, "Feels like", index) {
         Column(Modifier.align(Alignment.CenterStart)) {
