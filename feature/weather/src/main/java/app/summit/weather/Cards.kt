@@ -95,8 +95,8 @@ private fun loop(ms: Int, reverse: Boolean = false): Float {
 @Composable
 fun SunCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) =
     GlassCard(hz, modifier, "Sun", index) {
-        Canvas(Modifier.fillMaxSize().padding(top = 22.dp, bottom = 34.dp)) {
-            val r = min(size.width / 2f, size.height * 0.95f)
+        Canvas(Modifier.fillMaxSize().padding(bottom = 34.dp)) {
+            val r = min(size.width / 2f - 6f, size.height * 0.95f)
             val c = Offset(size.width / 2f, size.height)
             val arc = Path().apply {
                 addArc(androidx.compose.ui.geometry.Rect(c.x - r, c.y - r, c.x + r, c.y + r), 180f, 180f)
@@ -107,10 +107,13 @@ fun SunCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) =
             val lit = Path().apply {
                 addArc(androidx.compose.ui.geometry.Rect(c.x - r, c.y - r, c.x + r, c.y + r), 180f, 180f * f)
             }
-            drawPath(lit, Brush.horizontalGradient(listOf(Ice.Gold, Ice.Amber)), style = Stroke(5f, cap = StrokeCap.Round))
+            val day = w.nowMin in w.sunriseMin..w.sunsetMin
+            drawPath(
+                lit, Brush.horizontalGradient(listOf(Ice.Gold, Ice.Amber)),
+                alpha = if (day) 1f else 0.3f, style = Stroke(5f, cap = StrokeCap.Round),
+            )
             val ang = PI.toFloat() * (1f + f)
             val sun = Offset(c.x + r * cos(ang), c.y + r * sin(ang))
-            val day = w.nowMin in w.sunriseMin..w.sunsetMin
             val col = if (day) Ice.Gold else Ice.Pale.copy(alpha = 0.5f)
             drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.55f), Color.Transparent), sun, 46f), 46f, sun)
             drawCircle(col, 11f, sun)
@@ -127,7 +130,7 @@ fun SunCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) =
 @Composable
 fun DateCard(hz: HazeState, modifier: Modifier, index: Int) {
     val d = LocalDate.now()
-    GlassCard(hz, modifier, "Today", index) {
+    GlassCard(hz, modifier, null, index) {
         Column(Modifier.align(Alignment.CenterStart)) {
             Text(
                 d.dayOfWeek.getDisplayName(DateTextStyle.FULL, Locale.getDefault()).uppercase(),
@@ -149,7 +152,7 @@ fun DateCard(hz: HazeState, modifier: Modifier, index: Int) {
 @Composable
 fun TemperatureCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) =
     GlassCard(hz, modifier, "Temperature", index) {
-        Row(Modifier.fillMaxSize().padding(top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Big(deg(w.tempC), 50)
                 Sub("H ${deg(w.hiC)}   L ${deg(w.loC)}")
@@ -215,18 +218,25 @@ fun CloudCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
     GlassCard(hz, modifier, "Cloud cover", index) {
         Canvas(Modifier.fillMaxSize()) {
             val s = size.width
-            val sun = Offset(s * 0.28f, size.height * 0.30f)
+            val sun = Offset(s * 0.30f, size.height * 0.30f)
             val sunCol = if (w.isDay) Ice.Gold else Ice.Glow
-            drawCircle(Brush.radialGradient(listOf(sunCol.copy(alpha = 0.6f), Color.Transparent), sun, s * 0.34f), s * 0.34f, sun)
-            drawCircle(sunCol, s * 0.12f, sun)
+            val obscured = 1f - 0.8f * (cover * 1.2f).coerceIn(0f, 1f) // clouds dim the sun
+            drawCircle(Brush.radialGradient(listOf(sunCol.copy(alpha = 0.65f * obscured), Color.Transparent), sun, s * 0.40f), s * 0.40f, sun)
+            // slowly turning rays
+            rotate(drift * 45f, sun) {
+                for (i in 0 until 8) rotate(i * 45f, sun) {
+                    drawLine(sunCol.copy(alpha = 0.55f * obscured), Offset(sun.x, sun.y - s * 0.17f), Offset(sun.x, sun.y - s * 0.24f), 3.5f, StrokeCap.Round)
+                }
+            }
+            drawCircle(sunCol.copy(alpha = obscured.coerceAtLeast(0.35f)), s * 0.12f, sun)
             val dark = 1f - 0.35f * cover
             val topC = Ice.Pale.copy(red = Ice.Pale.red * dark, green = Ice.Pale.green * dark, blue = Ice.Pale.blue * dark)
             val botC = Color(0xFF64748B)
-            val slide = (1f - cover) * s * 0.9f
-            val sway = (drift - 0.5f) * s * 0.06f
-            cloud(s * 0.34f + slide * 1.0f + sway, size.height * 0.40f, s * 0.78f, topC, botC, (cover * 1.4f).coerceIn(0f, 1f))
-            cloud(s * 0.70f + slide * 1.2f - sway, size.height * 0.52f, s * 0.62f, topC, botC, (cover * 1.2f - 0.1f).coerceIn(0f, 1f))
-            cloud(s * 0.45f + slide * 1.5f + sway, size.height * 0.30f, s * 0.55f, topC, botC, (cover * 1.6f - 0.4f).coerceIn(0f, 1f))
+            val slide = (1f - cover) * s * 0.55f
+            val sway = (drift - 0.5f) * s * 0.07f
+            cloud(s * 0.46f + slide + sway, size.height * 0.46f, s * 1.00f, topC, botC, (cover * 2.2f).coerceIn(0f, 0.95f))
+            cloud(s * 0.72f + slide * 1.3f - sway, size.height * 0.60f, s * 0.80f, topC, botC, (cover * 1.8f - 0.2f).coerceIn(0f, 0.95f))
+            cloud(s * 0.40f + slide * 1.6f + sway, size.height * 0.34f, s * 0.70f, topC, botC, (cover * 1.8f - 0.5f).coerceIn(0f, 0.95f))
         }
         Column(Modifier.align(Alignment.BottomStart)) { Big("${w.cloud}%", 40) }
     }
@@ -273,7 +283,7 @@ fun PrecipCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
             }
             drawPath(crest, Ice.Glow, style = Stroke(3f, cap = StrokeCap.Round))
         }
-        Column(Modifier.align(Alignment.TopStart).padding(top = 18.dp)) {
+        Column(Modifier.align(Alignment.TopStart)) {
             Big("${w.precipProb}%", 38)
             Sub(if (w.precipMm > 0.0) "%.1f mm now".format(w.precipMm) else "Chance today", size = 12)
         }
@@ -287,7 +297,7 @@ fun VisibilityCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
     val km = w.visibilityM / 1000.0
     val lit = ceil((km / 20.0).coerceIn(0.0, 1.0) * 6).toInt().coerceAtLeast(if (km > 0.05) 1 else 0)
     GlassCard(hz, modifier, "Visibility", index) {
-        Canvas(Modifier.fillMaxSize().padding(top = 22.dp, bottom = 40.dp)) {
+        Canvas(Modifier.fillMaxSize().padding(bottom = 44.dp)) {
             val rows = 6
             val gap = 7f
             val h = (size.height - gap * (rows - 1)) / rows
@@ -317,9 +327,9 @@ fun VisibilityCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
 fun WindCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
     val measurer = rememberTextMeasurer()
     GlassCard(hz, modifier, "Wind", index) {
-        Canvas(Modifier.fillMaxSize().padding(top = 18.dp)) {
+        Canvas(Modifier.fillMaxSize()) {
             val c = Offset(size.width / 2, size.height / 2)
-            val r = min(size.width, size.height) / 2 - 14f
+            val r = min(size.width, size.height) / 2 - 4f
             drawCircle(Ice.Pale.copy(alpha = 0.28f), r, c, style = Stroke(2f))
             for (i in 0 until 36) {
                 val a = i * 10f
@@ -331,7 +341,7 @@ fun WindCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
             listOf("N" to 0f, "E" to 90f, "S" to 180f, "W" to 270f).forEach { (t, a) ->
                 val m = measurer.measure(t, style)
                 val rad = (a - 90f) * PI.toFloat() / 180f
-                val p = Offset(c.x + (r - 26f) * cos(rad) - m.size.width / 2, c.y + (r - 26f) * sin(rad) - m.size.height / 2)
+                val p = Offset(c.x + (r - 34f) * cos(rad) - m.size.width / 2, c.y + (r - 34f) * sin(rad) - m.size.height / 2)
                 drawText(m, topLeft = p)
             }
             // arrow points where the wind is going
@@ -342,7 +352,7 @@ fun WindCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
                 drawPath(arrow, Ice.Cyan)
             }
         }
-        Column(Modifier.align(Alignment.Center).padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             Big("${w.windKmh.roundToInt()}", 26)
             Sub("km/h ${compass(w.windDir)}", size = 10)
         }
@@ -382,7 +392,7 @@ fun HumidityCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
     val waveP = loop(3000)
     val level = w.humidity / 100f
     GlassCard(hz, modifier, "Humidity", index) {
-        Box(Modifier.align(Alignment.Center).padding(top = 14.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
             Canvas(Modifier.width(64.dp).fillMaxHeight()) {
                 val pill = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, CornerRadius(size.width / 2))) }
                 drawPath(pill, Ice.Pale.copy(alpha = 0.10f))
