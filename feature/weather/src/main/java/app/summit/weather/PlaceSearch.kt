@@ -118,6 +118,38 @@ object PlaceStore {
     }
 }
 
+/** A ski area from the bundled OpenSkiMap list (assets/resorts.json, made by tools/make_resorts.py). */
+data class Resort(val name: String, val region: String, val lat: Double, val lon: Double, val lo: Int?, val hi: Int?) {
+    fun hit(): PlaceHit {
+        val elev = if (lo != null && hi != null) "  -  $lo to $hi m" else ""
+        return PlaceHit(Place(name, lat, lon), "Ski resort, $region$elev")
+    }
+}
+
+object Resorts {
+    fun load(ctx: Context): List<Resort> = try {
+        val arr = org.json.JSONArray(ctx.assets.open("resorts.json").bufferedReader().use { it.readText() })
+        (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            Resort(
+                o.getString("n"), o.getString("r"), o.getDouble("lat"), o.getDouble("lon"),
+                if (o.isNull("lo")) null else o.getInt("lo"), if (o.isNull("hi")) null else o.getInt("hi"),
+            )
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    /** Every word typed must appear in the name; names that start with the text come first. */
+    fun match(all: List<Resort>, query: String, limit: Int = 6): List<Resort> {
+        val words = query.lowercase().split(' ', '.').filter { it.isNotBlank() }
+        if (words.isEmpty()) return emptyList()
+        return all.filter { r -> val n = r.name.lowercase(); words.all { it in n } }
+            .sortedBy { if (it.name.lowercase().startsWith(words.first())) 0 else 1 }
+            .take(limit)
+    }
+}
+
 /** Full-screen search: type, pick a result, done. Back or a tap outside the list cancels. */
 @Composable
 fun PlaceSearchOverlay(onPick: (Place) -> Unit, onMyLocation: () -> Unit, onClose: () -> Unit) {
@@ -125,6 +157,10 @@ fun PlaceSearchOverlay(onPick: (Place) -> Unit, onMyLocation: () -> Unit, onClos
     var hits by remember { mutableStateOf<List<PlaceHit>>(emptyList()) }
     var note by remember { mutableStateOf("Type a town, city or ski resort") }
     val focus = remember { FocusRequester() }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val resorts = remember { Resorts.load(ctx) }
+    // Ski areas answer instantly from the bundled list, above the online place results.
+    val resortHits = remember(query) { Resorts.match(resorts, query).map { it.hit() } }
 
     BackHandler(onBack = onClose)
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -173,9 +209,11 @@ fun PlaceSearchOverlay(onPick: (Place) -> Unit, onMyLocation: () -> Unit, onClos
                 Text("Use my location", color = Ice.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Text("Your phone's approximate position", color = Ice.Pale, fontSize = 13.sp)
             }
-            if (note.isNotEmpty()) Text(note, color = Ice.Pale, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
+            if (note.isNotEmpty() && (resortHits.isEmpty() || query.trim().length < 2)) {
+                Text(note, color = Ice.Pale, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
+            }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(hits) { h ->
+                items(resortHits + hits) { h ->
                     Column(
                         Modifier.fillMaxWidth()
                             .background(Color(0x33A8D8FF), RoundedCornerShape(18.dp))
