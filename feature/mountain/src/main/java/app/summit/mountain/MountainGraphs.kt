@@ -1,6 +1,9 @@
 package app.summit.mountain
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -281,3 +284,32 @@ internal fun buildTiles(d: Mountain): List<GraphTile> {
     tiles += GraphTile("Highs and lows", emptyList(), " ($tu)") { big -> DayRangeChart(dayF, big) }
     return tiles
 }
+
+/** The unit choice for one graph, shown in its opened view: (first, second, which is on, setter). Null for graphs with no unit. */
+@Composable
+internal fun UnitToggle(title: String, modifier: Modifier = Modifier) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val u = Units
+    val c: Quad? = when (title) {
+        "Temperature", "Feels like", "Highs and lows" -> Quad("°C", "°F", u.fahrenheit) { u.setTemp(ctx, it) }
+        "Summit wind", "Wind" -> Quad("km/h", "mph", u.mph) { u.setWind(ctx, it) }
+        "Snow, 10 days", "Snow by hour", "Snow depth" -> Quad("cm", "in", u.inches) { u.setSnow(ctx, it) }
+        "Freezing level" -> Quad("m", "ft", u.feet) { u.setHeight(ctx, it) }
+        "Pressure" -> Quad("kPa", "inHg", u.inHg) { u.setPressure(ctx, it) }
+        "Visibility" -> Quad("km", "mi", u.miles) { u.setMiles(ctx, it) }
+        else -> null
+    }
+    if (c == null) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(c.a to false, c.b to true).forEach { (name, v) ->
+            val on = c.on == v
+            Text(
+                name, color = if (on) Color(0xFF031018) else Ice.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.background(if (on) Ice.Cyan else Color(0x33A8D8FF), RoundedCornerShape(12.dp))
+                    .clickable { c.set(v) }.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+private class Quad(val a: String, val b: String, val on: Boolean, val set: (Boolean) -> Unit)

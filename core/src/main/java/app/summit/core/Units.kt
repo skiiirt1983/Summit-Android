@@ -47,6 +47,13 @@ object Units {
     }
 
     fun setTemp(ctx: Context, v: Boolean) { fahrenheit = v; save(ctx) }
+    // Per-measurement choices, from the big graphs. Saved; the Distance switch in Settings sets them all again.
+    fun setWind(ctx: Context, v: Boolean) { mph = v; save(ctx) }
+    fun setSnow(ctx: Context, v: Boolean) { inches = v; save(ctx) }
+    fun setHeight(ctx: Context, v: Boolean) { feet = v; save(ctx) }
+    fun setMiles(ctx: Context, v: Boolean) { miles = v; save(ctx) }
+    fun setPressure(ctx: Context, v: Boolean) { inHg = v; save(ctx) }
+
     /** The second switch: distance, visibility, wind, snow, rain, heights and pressure together. */
     fun setDistance(ctx: Context, v: Boolean) { miles = v; mph = v; inches = v; feet = v; inHg = v; save(ctx) }
 

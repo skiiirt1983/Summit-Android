@@ -155,6 +155,7 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
         }
     }
 
+    val allTiles = remember(data, app.summit.core.Units.key) { data?.let { buildTiles(it) } ?: emptyList() }
     Box(Modifier.fillMaxSize()) {
         AuroraBackground(hz)
         val d = data
@@ -233,13 +234,19 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
             }
         }
         SettingsCorner(onOpenSettings)
-        open?.let { t ->
+        open?.let { o ->
+            val t = allTiles.firstOrNull { it.title == o.title } ?: o
             Box(
                 Modifier.fillMaxSize().background(Color(0xD9030A14))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { open = null },
                 contentAlignment = Alignment.Center,
             ) {
-                GlassCard(hz, Modifier.padding(16.dp).fillMaxWidth().height(if (landscape) 330.dp else 460.dp), t.title + t.unit, 0) { GraphBody(t, true) }
+                GlassCard(hz, Modifier.padding(16.dp).fillMaxWidth().height(if (landscape) 330.dp else 460.dp), t.title + t.unit, 0) {
+                    Column(Modifier.fillMaxSize()) {
+                        UnitToggle(o.title, Modifier.align(Alignment.End).padding(bottom = 6.dp))
+                        Box(Modifier.weight(1f)) { GraphBody(t, true) }
+                    }
+                }
             }
         }
         if (searching) {
