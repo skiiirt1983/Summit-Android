@@ -120,6 +120,7 @@ internal fun HeadsUpPanel(lines: List<HeadsLine>, resortName: String, progress: 
                 .offset { IntOffset(((1f - progress) * widthPx).roundToInt(), 0) }
                 .background(Color(0xF2061426), shape)
                 .border(1.dp, GoggleGreen.copy(alpha = 0.45f), shape)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
                 .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -135,7 +136,6 @@ internal fun HeadsUpPanel(lines: List<HeadsLine>, resortName: String, progress: 
                 }
             }
         }
-        Goggles(Modifier.align(Alignment.TopEnd).padding(top = GoggleTop, end = GoggleEnd), onClose)
     }
 }
 
@@ -143,6 +143,6 @@ internal fun HeadsUpPanel(lines: List<HeadsLine>, resortName: String, progress: 
 internal fun Goggles(modifier: Modifier = Modifier, onClick: () -> Unit) {
     Image(
         painterResource(R.drawable.ic_drawer_goggles), "Heads up",
-        modifier.width(GoggleW).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        modifier.size(GoggleW, GoggleW * (103f / 160f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
     )
 }

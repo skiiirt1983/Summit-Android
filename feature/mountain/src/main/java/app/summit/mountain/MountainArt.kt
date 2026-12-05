@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Canvas as GCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -345,8 +346,8 @@ private fun DrawScope.paintScene(s: MountainShape, p: Pal, light: SkyLight, wx: 
     drawRect(Brush.verticalGradient(0f to p.sky[0], 0.34f to p.sky[1], 0.60f to p.sky[2], 0.80f to p.sky[3]))
 
     // Glow along the horizon at dawn and dusk, around the sun or the moon by day and night.
-    val orbX = w * (if (s.wide) 0.31f else 0.76f)
-    val orbY = h * (if (s.wide) 0.14f else 0.25f)
+    val orbX = w * 0.15f  // sun and moon sit top left: the top right belongs to the goggles
+    val orbY = h * 0.11f
     val horizon = Offset((s.peakX - 0.42f) * w, 0.62f * h)
     val twilight = light == SkyLight.Dawn || light == SkyLight.Dusk
     val glowAt = if (twilight) horizon else Offset(orbX, orbY)
@@ -357,12 +358,7 @@ private fun DrawScope.paintScene(s: MountainShape, p: Pal, light: SkyLight, wx: 
     if (openSky) {
         when (light) {
             SkyLight.Day -> orb(orbX, orbY, min(w, h) / 17f, Color(0xFFFFFBEA), Color(0xFFFFF2C4), 0.75f)
-            SkyLight.Night -> {
-                val r = min(w, h) / 21f
-                orb(orbX, orbY, r, Color(0xFFEAF0FF), Color(0xFF9FB8EE), 0.40f)
-                drawCircle(p.sky[1], r * 0.90f, Offset(orbX + r * 0.52f, orbY - r * 0.30f))  // the bite: a crescent
-            }
-            else -> orb(horizon.x, horizon.y, min(w, h) / 12f, p.glow, p.glow, 0.5f)  // the sun, half behind the far hills
+            SkyLight.Night -> moon(orbX, orbY, min(w, h) / 15f)            else -> orb(horizon.x, horizon.y, min(w, h) / 12f, p.glow, p.glow, 0.5f)  // the sun, half behind the far hills
         }
     }
 
@@ -410,6 +406,16 @@ private fun DrawScope.paintScene(s: MountainShape, p: Pal, light: SkyLight, wx: 
     drawPath(ridgePath(s.near, w, h), Brush.verticalGradient(listOf(p.nearHi, p.nearLo), startY = s.near.min().toFloat(), endY = h))
     pines(s, p)
 }
+/** A real crescent: a soft halo, then the lit disc with a second disc cut out of it (no painted-over circle). */
+private fun DrawScope.moon(x: Float, y: Float, r: Float) {
+    val halo = r * 3.2f
+    drawCircle(Brush.radialGradient(listOf(Color(0xFF9FB8EE).copy(alpha = 0.38f), Color.Transparent), Offset(x, y), halo), halo, Offset(x, y))
+    val disc = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(x, y), r)) }
+    val bite = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(x + r * 0.55f, y - r * 0.20f), r * 0.88f)) }
+    val crescent = Path.combine(PathOperation.Difference, disc, bite)
+    drawPath(crescent, Brush.linearGradient(listOf(Color.White, Color(0xFFC9D8FF)), Offset(x - r, y - r), Offset(x + r, y + r)))
+}
+
 private fun DrawScope.orb(x: Float, y: Float, r: Float, disc: Color, around: Color, strength: Float) {
     val halo = r * 3.4f
     drawCircle(Brush.radialGradient(listOf(around.copy(alpha = strength), Color.Transparent), Offset(x, y), halo), halo, Offset(x, y))

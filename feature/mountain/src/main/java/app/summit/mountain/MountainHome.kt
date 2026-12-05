@@ -159,23 +159,14 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                 modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),
             )
         } else {
-            var boxOrigin by remember { mutableStateOf(Offset.Zero) }
-            var heroRect by remember { mutableStateOf(Rect.Zero) }
-            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).onGloballyPositioned { boxOrigin = it.positionInWindow() }) {
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 val cols = if (landscape) 3 else 2
                 val headerH = if (landscape) 64.dp else 104.dp
                 val cardW = (maxWidth - Dim.screenPad * 2 - Dim.gap * (cols - 1)) / cols - 1.dp
                 val small = Modifier.width(cardW).aspectRatio(1f)
                 val top = d.bands.first()
                 Column(
-                    Modifier.fillMaxSize().graphicsLayer {
-                        // everything behind the Heads Up blurs out (the blur needs Android 12; older phones just dim)
-                        if (Build.VERSION.SDK_INT >= 31) {
-                            alpha = 1f - headsP * 0.40f
-                            val r = 28f * density * headsP
-                            renderEffect = if (headsP > 0.01f) BlurEffect(r, r, TileMode.Decal) else null
-                        } else alpha = 1f - headsP * 0.9f
-                    }.verticalScroll(rememberScrollState())
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                         .padding(start = Dim.screenPad, end = Dim.screenPad, bottom = Dim.screenPad),
                 ) {
                     Column(Modifier.height(headerH).clickable { searching = true }, verticalArrangement = Arrangement.Center) {
@@ -187,8 +178,8 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                     notice(d.resort, place, pinned != null, SharedPlace.following)?.let { Notice(it, onOpenSettings) }
 
                     // The mountain, to scale, with a reading at each height placed on its slope
-                    GlassCard(hz, Modifier.fillMaxWidth().height(if (landscape) 290.dp else 400.dp).onGloballyPositioned { heroRect = Rect(it.positionInWindow(), it.size.toSize()) }, index = 0, inset = 6.dp) {
-                        HeroMountain(d, animate = headsP < 0.05f, gogglesHidden = headsP > 0.01f, onGoggles = { headsOpen = true })
+                    GlassCard(hz, Modifier.fillMaxWidth().height(if (landscape) 290.dp else 400.dp), index = 0, inset = 6.dp) {
+                        HeroMountain(d, animate = headsP < 0.05f, headsP = headsP, onToggle = { headsOpen = !headsOpen })
                     }
 
                     FlowRow(
@@ -221,19 +212,7 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                         SnowGraph(d.days)
                     }
                 }
-                if (headsP > 0.01f) {
-                    Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { headsOpen = false })
-                }
-                if (headsP > 0.01f) {  // the panel covers exactly the mountain tile and slides in from its right edge
-                    val density = LocalDensity.current
-                    Box(
-                        Modifier.offset { IntOffset((heroRect.left - boxOrigin.x).roundToInt(), (heroRect.top - boxOrigin.y).roundToInt()) }
-                            .size(with(density) { heroRect.width.toDp() }, with(density) { heroRect.height.toDp() })
-                            .clip(RoundedCornerShape(Dim.cardRadius)),
-                    ) {
-                        HeadsUpPanel(d.heads, d.resort.name, headsP, onClose = { headsOpen = false })
-                    }
-                }            }
+            }
         }
         if (searching) {
             ResortSearchOverlay(
@@ -307,7 +286,7 @@ private val ChipMargin = 10.dp
  * the summit on the peak, the middle halfway up) and a line with a dot joins it to that spot on the slope.
  */
 @Composable
-private fun HeroMountain(d: Mountain, animate: Boolean, gogglesHidden: Boolean, onGoggles: () -> Unit) {
+private fun HeroMountain(d: Mountain, animate: Boolean, headsP: Float, onToggle: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(Dim.cardRadius - 6.dp))) {
         val density = LocalDensity.current
         val wPx = constraints.maxWidth.toFloat()
@@ -321,7 +300,6 @@ private fun HeroMountain(d: Mountain, animate: Boolean, gogglesHidden: Boolean, 
         val code = when (DevOptions.weather) { "clear" -> 0; "cloudy" -> 2; "overcast" -> 3; "fog" -> 45; "snow" -> 73; "rain" -> 63; else -> d.bands[d.bands.size / 2].code }
         val fall = if (DevOptions.fall >= 0) DevOptions.fall else d.fall
         MountainArt(shape, code, light, fall, animate)
-        Goggles(Modifier.align(Alignment.TopEnd).padding(top = GoggleTop, end = GoggleEnd).graphicsLayer { alpha = if (gogglesHidden) 0f else 1f }, onGoggles)
         if (DevOptions.light != "auto" || DevOptions.weather != "auto") {
             Text("${DevOptions.light} - ${DevOptions.weather}", color = Ice.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).background(Color(0x99061426), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
@@ -350,6 +328,9 @@ private fun HeroMountain(d: Mountain, animate: Boolean, gogglesHidden: Boolean, 
                     .width(ChipW).height(ChipH),
             ) { BandChip(b) }
         }
+        // The Heads Up slides out of the tile's right edge over the mountain; only this tile changes, not the page.
+        if (headsP > 0.01f) HeadsUpPanel(d.heads, d.resort.name, headsP, onClose = onToggle)
+        Goggles(Modifier.align(Alignment.TopEnd).padding(top = GoggleTop, end = GoggleEnd), onToggle)
     }
 }
 
