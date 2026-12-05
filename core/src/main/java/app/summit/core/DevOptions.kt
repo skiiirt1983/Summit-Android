@@ -19,11 +19,14 @@ object DevOptions {
     /** Snow intensity: -1 follows the weather, 0 light, 1 steady, 2 heavy. */
     var fall by mutableIntStateOf(-1)
 
+    /** Mountain shape: -1 follows the resort, 0..5 forces one of the six. */
+    var kind by mutableIntStateOf(-1)
+
     /** True while every sky is being shown in turn. */
     var cycling by mutableStateOf(false)
 
     /** Bumped to make the pages fetch fresh data now. */
     var reloadTick by mutableIntStateOf(0)
 
-    fun reset() { cycling = false; light = "auto"; weather = "auto"; fall = -1 }
+    fun reset() { kind = -1; cycling = false; light = "auto"; weather = "auto"; fall = -1 }
 }

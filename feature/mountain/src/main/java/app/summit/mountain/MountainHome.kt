@@ -294,7 +294,7 @@ private fun HeroMountain(d: Mountain, animate: Boolean, headsP: Float, onToggle:
         val lo = d.resort.lo
         val hi = d.resort.hi
         val drop = if (lo != null && hi != null) hi - lo else 700
-        val shape = remember(d.resort.name, wPx, hPx, drop) { MountainShape(d.resort.name, wPx, hPx, drop) }
+        val shape = remember(d.resort.name, wPx, hPx, drop, DevOptions.kind) { MountainShape(d.resort.name, wPx, hPx, drop, DevOptions.kind) }
         // The developer switches (Settings) can force a sky to look at.
         val light = when (DevOptions.light) { "dawn" -> SkyLight.Dawn; "day" -> SkyLight.Day; "dusk" -> SkyLight.Dusk; "night" -> SkyLight.Night; else -> d.light }
         val code = when (DevOptions.weather) { "clear" -> 0; "cloudy" -> 2; "overcast" -> 3; "fog" -> 45; "snow" -> 73; "rain" -> 63; else -> d.bands[d.bands.size / 2].code }

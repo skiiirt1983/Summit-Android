@@ -133,6 +133,9 @@ private fun DeveloperBlock() {
         Text("Snow strength", color = Ice.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp))
         val names = listOf("auto", "light", "steady", "heavy")
         Chips(names, names[DevOptions.fall + 1]) { DevOptions.fall = names.indexOf(it) - 1 }
+        Text("Mountain shape", color = Ice.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        val kinds = listOf("auto", "1", "2", "3", "4", "5", "6")
+        Chips(kinds, kinds[DevOptions.kind + 1]) { DevOptions.kind = kinds.indexOf(it) - 1 }
         SettingsRow(if (DevOptions.cycling) "Stop cycling" else "Cycle through every sky", "Dawn, day, dusk and night, each in clear, cloud, overcast, fog, snow and rain: 3 seconds each. Go back to the Mountain page to watch.", {
             DevOptions.cycling = !DevOptions.cycling
             if (!DevOptions.cycling) { DevOptions.light = "auto"; DevOptions.weather = "auto" }

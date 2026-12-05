@@ -151,11 +151,11 @@ internal class Sliver(val y0: Int, val left: IntArray, val right: IntArray, val 
  * a long crest, a massif with a shoulder), picked by the resort's name. The summit is stretched to the height the resort's
  * vertical drop deserves, and [yFor] gives the row of any elevation so readings can be placed ON the slope.
  */
-class MountainShape(val name: String, val w: Float, val h: Float, dropM: Int) {
+class MountainShape(val name: String, val w: Float, val h: Float, dropM: Int, kindOverride: Int = -1) {
     internal val wi = max(2, w.roundToInt())
     internal val hi = max(2, h.roundToInt())
     internal val seed = seedOf(name)
-    val kind = Math.floorMod(scramble(seed xor 0x5EED5EED), 6)
+    val kind = if (kindOverride in 0..5) kindOverride else Math.floorMod(scramble(seed xor 0x5EED5EED), 6)
     val footY = hi * 0.86f
     internal val wide = w / h > 1f
     internal val peakX: Float
