@@ -7,8 +7,8 @@ import androidx.compose.runtime.setValue
 
 /**
  * Display units, shared by every page. All data is fetched metric; this only changes what is shown.
- * Each measurement has its own switch (Settings). The °C/°F button on the pages is the main setting: it sets all of them
- * to metric or imperial at once, and shows the temperature's state.
+ * Two switches in Settings: temperature, and distance (which carries wind, snow, heights and pressure). The °C/°F button
+ * on the pages sets both at once and shows the temperature's state.
  */
 object Units {
     var fahrenheit by mutableStateOf(false); private set   // temperature
@@ -47,11 +47,8 @@ object Units {
     }
 
     fun setTemp(ctx: Context, v: Boolean) { fahrenheit = v; save(ctx) }
-    fun setWind(ctx: Context, v: Boolean) { mph = v; save(ctx) }
-    fun setSnow(ctx: Context, v: Boolean) { inches = v; save(ctx) }
-    fun setHeight(ctx: Context, v: Boolean) { feet = v; save(ctx) }
-    fun setDistance(ctx: Context, v: Boolean) { miles = v; save(ctx) }
-    fun setPressure(ctx: Context, v: Boolean) { inHg = v; save(ctx) }
+    /** The second switch: distance, visibility, wind, snow, rain, heights and pressure together. */
+    fun setDistance(ctx: Context, v: Boolean) { miles = v; mph = v; inches = v; feet = v; inHg = v; save(ctx) }
 
     /** Changes whenever any unit changes: use as a `remember` key for anything built from converted values. */
     val key: Int get() = listOf(fahrenheit, mph, inches, feet, miles, inHg).fold(0) { a, b -> a * 2 + if (b) 1 else 0 }

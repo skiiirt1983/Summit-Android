@@ -126,14 +126,10 @@ private fun UnitsBlock() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.padding(horizontal = 6.dp)) {
             Text("UNITS", color = Ice.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
-            Text("Pick each one, or use the °C / °F button on a page to switch them all.", color = Ice.Pale, fontSize = 13.sp)
+            Text("Distance also sets wind, snow, heights and pressure (km, m, cm / mi, ft, in). The °C / °F button on a page switches both at once.", color = Ice.Pale, fontSize = 13.sp)
         }
         UnitRow("Temperature", "°C", "°F", app.summit.core.Units.fahrenheit) { app.summit.core.Units.setTemp(ctx, it) }
-        UnitRow("Wind", "km/h", "mph", app.summit.core.Units.mph) { app.summit.core.Units.setWind(ctx, it) }
-        UnitRow("Snow and rain", "cm / mm", "in", app.summit.core.Units.inches) { app.summit.core.Units.setSnow(ctx, it) }
-        UnitRow("Heights", "m", "ft", app.summit.core.Units.feet) { app.summit.core.Units.setHeight(ctx, it) }
-        UnitRow("Distance and visibility", "km", "mi", app.summit.core.Units.miles) { app.summit.core.Units.setDistance(ctx, it) }
-        UnitRow("Pressure", "kPa", "inHg", app.summit.core.Units.inHg) { app.summit.core.Units.setPressure(ctx, it) }
+        UnitRow("Distance", "km", "mi", app.summit.core.Units.miles) { app.summit.core.Units.setDistance(ctx, it) }
     }
 }
 
