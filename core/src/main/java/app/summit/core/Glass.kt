@@ -323,6 +323,7 @@ fun GlassCard(
     modifier: Modifier = Modifier,
     title: String? = null,
     index: Int = 0,
+    inset: androidx.compose.ui.unit.Dp = Dim.cardPad,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(Dim.cardRadius)
@@ -400,7 +401,7 @@ fun GlassCard(
                 .iceSurface(frost),
         )
         // Title on its own row, content in the space that is left: nothing can sit on the title.
-        Column(Modifier.fillMaxSize().padding(Dim.cardPad)) {
+        Column(Modifier.fillMaxSize().padding(inset)) {
             if (title != null) {
                 val compact = LocalCompact.current
                 Text(

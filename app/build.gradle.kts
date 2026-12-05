@@ -33,5 +33,6 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(project(":feature:weather"))
+    implementation(project(":feature:mountain"))
     implementation(libs.activity.compose)
 }

@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "summit-android"
-include(":app", ":core", ":feature:weather")
+include(":app", ":core", ":feature:weather", ":feature:mountain")
