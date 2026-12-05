@@ -1,0 +1,98 @@
+package app.summit.radar
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.Instant
+import kotlin.math.cos
+
+/** One picture of the loop: observed, or the weather service's own extrapolation of where the rain and snow go next. */
+class RadarFrame(val time: Instant, val forecast: Boolean, val rain: Bitmap?, val snow: Bitmap?, val blank: Boolean)
+
+class RadarSet(val frames: List<RadarFrame>, val terrain: Bitmap?, val latest: Instant, val lat: Double, val lon: Double, val rangeKm: Int) {
+    /** True when no frame shows any rain or snow at all. */
+    val allBlank: Boolean get() = frames.all { it.blank }
+}
+
+/**
+ * Radar from Environment Canada's GeoMet (open data, Open Government Licence - Canada; it includes the US NEXRAD composite)
+ * over NASA GIBS shaded relief. Everything is fetched as small pictures for a square around the place: no map library.
+ */
+object RadarData {
+    private const val GEOMET = "https://geo.weather.gc.ca/geomet"
+    private const val GIBS = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
+    private const val PX = 420
+    const val STEP_MIN = 12
+    const val PAST_FRAMES = 6      // now and the 5 before it: the last hour
+    const val FUTURE_FRAMES = 5    // the next hour
+
+    /** True if any pixel of the picture is not fully transparent. */
+    private fun hasPixels(b: Bitmap?): Boolean {
+        if (b == null) return false
+        val px = IntArray(b.width * b.height)
+        b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+        return px.any { (it ushr 24) > 8 }
+    }
+
+    private fun get(url: String): ByteArray? {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 10_000; c.readTimeout = 20_000
+        return try { if (c.responseCode == 200) c.inputStream.use { it.readBytes() } else null } catch (e: Exception) { null } finally { c.disconnect() }
+    }
+
+    /** The newest observed time the service has (rounded to its 6 minute steps), from the layer's capabilities. */
+    private fun latest(): Instant? {
+        val xml = get("$GEOMET?service=WMS&version=1.3.0&request=GetCapabilities&layer=RADAR_1KM_RRAI")?.toString(Charsets.UTF_8) ?: return null
+        val m = Regex("""<Dimension name="time"[^>]*default="([^"]+)"""").find(xml) ?: return null
+        return runCatching { Instant.parse(m.groupValues[1]) }.getOrNull()
+    }
+
+    /** The box around the place: [rangeKm] each way. Latitude/longitude degrees, equal distance on both sides. */
+    private fun box(lat: Double, lon: Double, rangeKm: Int): DoubleArray {
+        val dLat = rangeKm / 111.0
+        val dLon = rangeKm / (111.0 * cos(Math.toRadians(lat)).coerceAtLeast(0.2))
+        return doubleArrayOf(lat - dLat, lon - dLon, lat + dLat, lon + dLon)
+    }
+
+    private fun layerUrl(layer: String, b: DoubleArray, time: Instant?): String =
+        "$GEOMET?service=WMS&version=1.3.0&request=GetMap&layers=$layer&styles=&crs=EPSG:4326" +
+            "&bbox=${b[0]},${b[1]},${b[2]},${b[3]}&width=$PX&height=$PX&format=image/png&transparent=true" +
+            (time?.let { "&time=$it" } ?: "")
+
+    suspend fun load(lat: Double, lon: Double, rangeKm: Int, terrainWanted: Boolean = true): RadarSet? = withContext(Dispatchers.IO) {
+        val latest = latest() ?: return@withContext null
+        val b = box(lat, lon, rangeKm)
+        val pool = Semaphore(4)
+        coroutineScope {
+            val terrain = async {
+                if (!terrainWanted) null else pool.withPermit {
+                    // GIBS 1.1.1 order is lon,lat
+                    get("$GIBS?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=BlueMarble_ShadedRelief,Coastlines_15m&STYLES=&SRS=EPSG:4326" +
+                        "&BBOX=${b[1]},${b[0]},${b[3]},${b[2]}&WIDTH=640&HEIGHT=640&FORMAT=image/jpeg")?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                }
+            }
+            val jobs = (-(PAST_FRAMES - 1)..FUTURE_FRAMES).map { k ->
+                async {
+                    val t = latest.plusSeconds(k * STEP_MIN * 60L)
+                    val future = k > 0
+                    val rainLayer = if (future) "Radar_1km_RainPrecipRate-Extrapolation" else "RADAR_1KM_RRAI"
+                    val snowLayer = if (future) "Radar_1km_SnowPrecipRate-Extrapolation" else "RADAR_1KM_RSNO"
+                    val r = pool.withPermit { get(layerUrl(rainLayer, b, t)) }
+                    val s = pool.withPermit { get(layerUrl(snowLayer, b, t)) }
+                    val rb = r?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    val sb = s?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    RadarFrame(t, future, rb, sb, !hasPixels(rb) && !hasPixels(sb))
+                }
+            }
+            val frames = jobs.map { it.await() }
+            RadarSet(frames, terrain.await(), latest, lat, lon, rangeKm)
+        }
+    }
+}

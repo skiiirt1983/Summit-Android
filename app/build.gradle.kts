@@ -34,5 +34,6 @@ dependencies {
     implementation(project(":core"))
     implementation(project(":feature:weather"))
     implementation(project(":feature:mountain"))
+    implementation(project(":feature:radar"))
     implementation(libs.activity.compose)
 }

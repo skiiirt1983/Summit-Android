@@ -72,7 +72,7 @@ private enum class Screen { None, Settings, PlaceSearch, ResortSearch }
 @Composable
 private fun Summit() {
     val ctx = LocalContext.current
-    val pager = rememberPagerState(initialPage = 1) { 2 }
+    val pager = rememberPagerState(initialPage = 1) { 3 }
     Units.init(ctx)
     val location = rememberLocationController()
     val resorts = remember { Resorts.load(ctx) }
@@ -82,13 +82,14 @@ private fun Summit() {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
             if (page == 0) MountainHome(onOpenSettings = { screen = Screen.Settings })
+            else if (page == 2) app.summit.radar.RadarHome(active = pager.currentPage == 2, onOpenSettings = { screen = Screen.Settings })
             else WeatherHome(onMyLocation = location.request, onOpenSettings = { screen = Screen.Settings })
         }
         Row(
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            repeat(2) { i ->
+            repeat(3) { i ->
                 val on = pager.currentPage == i
                 Box(
                     Modifier.size(if (on) 8.dp else 6.dp)
