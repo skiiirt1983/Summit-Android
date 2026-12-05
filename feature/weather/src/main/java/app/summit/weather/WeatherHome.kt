@@ -79,18 +79,21 @@ fun WeatherHome(place: Place = DefaultPlace) {
         } else {
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 val cols = if (landscape) 5 else 2
-                val headerH = 40.dp
+                // The header is a band between the status bar (clock) and the tiles, with the
+                // text centred in it vertically.
+                val headerH = if (landscape) 64.dp else 104.dp
                 // 1 dp of slack per card: pixel rounding of N exact widths can overflow the row and wrap
                 val cardW = (maxWidth - Dim.screenPad * 2 - Dim.gap * (cols - 1)) / cols - 1.dp
                 // Landscape: two rows that fill the screen under a one-line header.
                 // Portrait: square cards in a scrolling column.
-                val landscapeCardH = ((maxHeight - Dim.screenPad * 2 - headerH - Dim.gap) / 2).coerceAtLeast(120.dp)
+                val landscapeCardH = ((maxHeight - Dim.screenPad - headerH - Dim.gap) / 2).coerceAtLeast(120.dp)
                 val m = Modifier.width(cardW).then(
                     if (landscape) Modifier.height(landscapeCardH) else Modifier.aspectRatio(1f),
                 )
                 CompositionLocalProvider(LocalCompact provides landscape) {
                     Column(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dim.screenPad),
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            .padding(start = Dim.screenPad, end = Dim.screenPad, bottom = Dim.screenPad),
                     ) {
                         if (landscape) {
                             Row(Modifier.height(headerH), verticalAlignment = Alignment.CenterVertically) {
@@ -99,7 +102,7 @@ fun WeatherHome(place: Place = DefaultPlace) {
                                 if (error != null) Text("   Offline - last reading", color = Ice.Amber, fontSize = 12.sp)
                             }
                         } else {
-                            Column(Modifier.padding(bottom = 6.dp)) {
+                            Column(Modifier.height(headerH), verticalArrangement = Arrangement.Center) {
                                 Text(w.place, color = Ice.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                                 Text(describe(w.code), color = Ice.Pale, fontSize = 16.sp)
                                 if (error != null) Text("Offline - showing the last reading", color = Ice.Amber, fontSize = 12.sp)
