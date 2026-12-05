@@ -45,7 +45,7 @@ object SharedPlace {
         PlaceStore.save(ctx, p, gps)
         place = p
         following = gps
-        if (gps) problem = null
+        problem = null // a place chosen by hand (or found) settles any location warning
     }
 }
 

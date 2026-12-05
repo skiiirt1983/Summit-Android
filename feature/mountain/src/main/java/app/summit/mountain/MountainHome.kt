@@ -140,7 +140,7 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                         Text(range + describe(d.bands[d.bands.size / 2].code), color = Ice.Pale, fontSize = 16.sp)
                         if (error != null) Text("Offline - showing the last reading", color = Ice.Amber, fontSize = 12.sp)
                     }
-                    notice(d.resort, place, pinned != null)?.let { Notice(it, onOpenSettings) }
+                    notice(d.resort, place, pinned != null, SharedPlace.following)?.let { Notice(it, onOpenSettings) }
 
                     // The mountain with a reading chip at each height
                     GlassCard(hz, Modifier.fillMaxWidth().height(if (landscape) 260.dp else 360.dp), index = 0, inset = 6.dp) {
@@ -201,8 +201,10 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
 }
 
 /** The tappable warning: location trouble first, then a ski area far from the place. */
-private fun notice(r: Resort, place: Place, pinned: Boolean): String? {
+private fun notice(r: Resort, place: Place, pinned: Boolean, following: Boolean): String? {
     SharedPlace.problem?.let { return it }
+    // A ski area or place the user chose by hand is a decision, not a mismatch: no distance warning.
+    if (pinned || !following) return null
     val km = distanceKm(r.lat, r.lon, place.lat, place.lon).roundToInt()
     if (km <= 60) return null
     return if (pinned) "Showing ${r.name}, $km km from ${place.name}."
