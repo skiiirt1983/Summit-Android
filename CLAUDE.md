@@ -1,0 +1,145 @@
+# CLAUDE.md - Summit (Android)
+
+Read this first. It is the handoff for any new session. Last updated 2026-12-05 (end of the first long session), last commit `719c350`.
+
+## What this is
+**Summit** is a free, open-source, standalone Android app (package `app.summit.home`, repo `C:\dev\summit-android`, version 0.1.0, minSdk 26, targetSdk 35). It is a modular, very visual home/weather app for Paul (user), who skis in BC/Alberta. It replaces a costly ESP32 hardware project (`C:\dev\project-summit`, a different repo with its own huge CLAUDE.md about flashing a board: **none of its flash/way-back/test-limit rules apply here**, this is a phone app and nothing is flashed).
+
+- Feature order Paul set: **Mountain (ski report) -> Radar -> Weather -> Calendar -> Alarms.** Mountain, Weather and Radar exist. Calendar and Alarms are not started.
+- Look: **"Frosted Glacier"**: frosted glass cards over a dark aurora background, ice-blue accents, rounded 26dp cards, chamfered glass edge, grain and per-card random "cracks". Paul wants it to look stunning ("WOW"), dark, rounded, high-tech.
+- Paul's product taste: **"I love the data already, just want everything. Too much is good."** More graphs/tiles are welcome, but keep the screen tidy and evenly paired (rows of equal tiles, no orphan tile). Keep a map or picture for the thing it shows ("keep the radar screen for radar things": status text lives under the controls, not on the map).
+- Test devices: Paul's **S22 Ultra, serial `R5CT4466SSR`** (dev mode, USB) and the emulator. Paul tests the build himself during the day and reports back in the evening.
+
+## Working style with Paul (important)
+- Concise, **result first, then what he needs to do**. Plain words, he is not a developer. Say plainly what was and was not tested on the phone (e.g. "portrait only", "not rechecked after the fix").
+- He gives many small design requests in a row, sometimes mid-turn. Do them one at a time, build, install, **look at a screenshot**, commit, then report.
+- Commit locally with small commits (repo is local, no remote). Commit message footer: `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Never push or publish anything.
+- Never put Paul's email or personal details into outside requests.
+- Ask before big or irreversible things; otherwise pick the obvious default and say so.
+- Paul does not want Claude to change the phone's settings permanently: restore rotation and stay-awake after tests (commands below).
+
+## Modules and files (Gradle: `:app`, `:core`, `:feature:weather`, `:feature:mountain`, `:feature:radar`)
+Kotlin 2.5, AGP 9.5.3, Compose BOM 2026.12.00, Material3 (only `Text` really), activity-compose. No map library, no image library, no DI. Network is plain `HttpURLConnection` on `Dispatchers.IO`.
+
+| Module | Files | What |
+|---|---|---|
+| `:app` | `MainActivity.kt`, `SettingsOverlay.kt` | Pager (3 pages), page dots, Settings/Place/Resort overlays, location permission wiring |
+| `:core` | `Glass.kt`, `Tokens.kt`, `Units.kt`, `SettingsCorner.kt`, `DevOptions.kt`, drawables `ic_settings_cog` | `AuroraBackground`/`rememberAuroraState`, `GlassCard`, `Dim` tokens, `Ice` colours, units, the cog + C/F corner |
+| `:feature:weather` | `WeatherHome.kt`, `Cards.kt`, `WeatherData.kt`, `PlaceSearch.kt`, `SharedPlace.kt`, `MyLocation.kt` | Weather tiles page, Open-Meteo parsing, place search, the shared current place, phone location |
+| `:feature:mountain` | `MountainHome.kt`, `MountainData.kt`, `MountainGraphs.kt`, `MountainArt.kt`, `HeadsUp.kt`, `ResortSearch.kt` | Ski report page |
+| `:feature:radar` | `RadarHome.kt`, `RadarData.kt`, `Borders.kt`, assets `borders_international.txt`, `borders_provincial.txt` | Radar page |
+
+Rules of thumb:
+- **Library modules cannot see the app's `R`.** A drawable used by a library composable must live in that library's `res` (the cog drawables live in `core`).
+- Mountain depends on weather (resort list, `SharedPlace`, `Place`); radar depends on core + weather. App depends on all.
+- Add new modules in `settings.gradle.kts` and `app/build.gradle.kts` (copy `feature/radar/build.gradle.kts`, change the namespace).
+- `Dim` tokens (`cardRadius 26dp`, `cardPad 16`, `gap 14`, `screenPad 16`) are shared: use them.
+- Compose gotchas hit this session: missing imports for `clickable`, `padding`, `RoundedCornerShape` in new files; `Modifier.align` needs a `Column`/`Box` scope; Kotlin string templates with `$` inside PowerShell here-strings must use single-quoted `@'...'@`.
+
+## App shell (`MainActivity.kt`)
+- `HorizontalPager` with **3 pages: 0 Mountain, 1 Weather (the start page), 2 Radar.** `rememberPagerState(initialPage = 1) { 3 }`. Page dots at the bottom (`repeat(3)`).
+- Overlays on top of the pager via a `Screen` enum: `Settings`, `PlaceSearch`, `ResortSearch`.
+- Radar gets `active = pager.currentPage == 2`: **it downloads nothing until it is the page on screen.**
+- `Units.init(ctx)` is called in `Summit()`.
+
+## The settings cog and C/F button (`core/SettingsCorner.kt`)
+- `BoxScope.SettingsCorner(onOpenSettings)` is placed **inside each page's root Box** (Mountain, Weather, Radar), so it slides with its page when swiping (Paul asked for this; a fixed overlay looked wrong).
+- Top right, level with the page title. Portrait: cog above the C/F pill. Landscape: pill left of the cog. Cog is a full-colour PNG (not tinted), 32dp, `design/settings-cog-full.png` is the master.
+- **The C/F pill is the "main" unit setting**: tapping it sets *every* unit metric (C) or imperial (F) at once (`Units.set`). It shows the temperature state.
+
+## Settings screen (`app/SettingsOverlay.kt`) - the "menus"
+Opened by the cog. Blocks, top to bottom:
+1. **Location** - shows the current place and "follows your phone" when applicable. Rows: *Use my location* (accent), *Search for a place*.
+2. **Ski area** - "Nearest to your location" or the pinned resort "chosen by you". Rows: *Choose a ski area* (Mountain page only), and *Follow my location again* when a resort is pinned.
+3. Amber location-problem text (from `SharedPlace.problem`) when location failed.
+4. **Units** (`UnitsBlock`): two rows with two pills each: **Temperature** (°C / °F) and **Distance** (km / mi). The Distance row sets distance, visibility, wind, snow, rain, heights and pressure all together (km, m, cm, mm, kPa / mi, ft, in, inHg). Note under the title explains it.
+5. **Developer** (orange, "For testing. Forgotten when the app restarts."): Time of day (auto/dawn/day/dusk/night), Weather (auto/clear/cloudy/overcast/fog/snow/rain), Snow strength (auto/light/steady/heavy), Mountain shape (auto/1-6), *Cycle through every sky*, *Simulate: location not found*, *Clear the location warning*, *Reload the weather now*, *Reset test switches*. **Remove the Developer block before any release.**
+6. Credits line: "Weather: Open-Meteo.com (CC BY 4.0). Ski areas: OpenSkiMap / OpenStreetMap contributors (ODbL)." (Radar's own credits are at the bottom of the Radar page.)
+
+## Units (`core/Units.kt`) - read before touching any number with a unit
+- All data is fetched **metric/Celsius**; `Units` only converts for display. Never convert twice and never store converted values.
+- State (Compose `mutableStateOf`, saved in SharedPreferences `summit_units`): `fahrenheit` (temperature), `mph` (wind), `inches` (snow, snow depth, rain), `feet` (heights), `miles` (distance, visibility), `inHg` (pressure).
+- Setters: `set(ctx, imperial)` = all six (the C/F pill); `setTemp`; `setDistance` = all five non-temperature; plus per-measurement `setWind`, `setSnow`, `setHeight`, `setMiles`, `setPressure` (used by the per-graph toggles). Old installs that saved only `fahrenheit` use it as the default for the rest.
+- Converters: `t(c)` (temperature), `delta(c)` (difference, no +32), `speed(kmh)`, `snow(cm)`, `len(m)`, `dist(km)`, `press(kPa)`, `rain(mm)`; labels `symbol`, `speedUnit`, `snowUnit`, `lenUnit`, `distUnit`, `pressUnit`.
+- `Units.key` changes when any unit changes: **use it as a `remember` key** for anything built from converted values (graph tiles, Heads Up lines). Plain reads of the state also recompose.
+- **Per-graph toggle:** in the opened (big) graph view there is a small pill pair at the top right (`UnitToggle` in `MountainGraphs.kt`): Temperature/Feels like/Highs and lows -> °C/°F; Summit wind -> km/h, mph; Snow 10 days/Snow by hour/Snow depth -> cm, in; Freezing level -> m, ft; Pressure -> kPa, inHg; Visibility -> km, mi. It changes only that measurement, is saved, and is overwritten again when the Distance row or the C/F pill is used. (Paul asked: "maybe pressure and the others have their own toggle in the big graphs and they stay persistent".)
+- **Tested on the phone:** Pressure toggle (inHg, survives an app restart). **Not exercised:** the other per-graph toggles, mixed combinations such as C with ft.
+
+## Mountain page (`feature/mountain`)
+- Header: resort name (tap = ski-area search), range line ("lo to hi m - weather description"), optional amber notice (location problem, or "nearest ski area is X km away" when > 60 km and following the phone).
+- **Hero mountain card**: painted mountain per resort (`MountainShape`, six unique types chosen from the name hash, dev switch can force 1-6), to-scale elevation readings (summit/mid/base chips: temperature, feels like, wind), sky by time of day and weather, animated snow/rain/cloud, 3D pines, **crescent moon and sun in the top left** (Paul: nothing sun/moon top right; clouds are fine there).
+- **Heads Up**: goggles (top right of the hero tile, fixed-size image, `ic_drawer_goggles`) open a panel **exactly the size of the mountain tile** that slides in from the tile's right edge (no screen blur, no moving goggles; Paul: "looks great as is"). Lines: rain possibility by band, gusts (warning at 70 km/h), freezing level range, **Sunrise and Sunset on separate lines** (capital S). Built by `buildHeads` in `HeadsUp.kt`; `MountainData.heads` is a lambda so it is built in the current units (`remember(d, Units.key)`).
+- **Stat tiles (8)**, 4 across in landscape, 2 in portrait: Snow last 24 h, Snow next 24 h, Freezing level, Humidity, Cloud cover, Peak gust 24 h, Today (high, low), Next storm. (Pressure number tile was dropped on Paul's yes so the count pairs evenly; Summit wind, Snow depth, Visibility number tiles were dropped earlier as duplicates of graphs.)
+- **Graph tiles (12)**, tap to open big (overlay card, Back or tap outside closes): Snow 10 days, Snow by hour (bars), Temperature (3 bands), Freezing level (with dashed band-elevation lines), Summit wind (wind + gusts + dashed 70 km/h line), Feels like, Pressure, Precip chance, Humidity, Visibility, Snow depth, Highs and lows. (Cloud cover graph removed as duplicate.)
+- Charts are Canvas based (`LineChart` in `MountainGraphs.kt`): gridlines, shaded past, vertical "now" line, weekday letters at midnights, **the "now" value is ringed and labelled** on mini (wind only) and big charts, dashed `Ref` lines, fill, bars, forced ranges for percentages. Hourly window = 24 h back to 48 h ahead (`Hourly.nowIdx`).
+- Units: pressure arrives as hPa and is shown as kPa (x0.1) or inHg; visibility m -> km; snow depth m -> cm.
+- Data: Open-Meteo, one request per band (`elevation=`) plus hourly series; refresh every 15 min and on a Developer "Reload". Ski areas: bundled OpenSkiMap list of BC and Alberta resorts with base/top elevations (`Resorts`, in the weather module), search lists them first. Resort choice: `ResortStore` (pin / follow location). Manual choices clear location warnings.
+
+## Weather page (`feature/weather`)
+- Frosted tiles: Sun arc (sunrise/sunset), date, Temperature (with H/L and a gauge), Feels like (word + difference), Cloud cover, Precipitation (chance, mm/in now), Visibility, Wind (compass, speed + unit + direction), more. 2 columns portrait, 5 landscape (compact mode via `LocalCompact`).
+- Header shows the place; tap to search (Open-Meteo geocoding, "Use my location" row first). `SharedPlace` holds place, `following` (phone location), `problem` (amber warning, tappable).
+- The place also drives Radar.
+
+## Radar page (`feature/radar`) - built at the end of this session
+- Shows the **last hour (6 pictures, 12 min apart) and the next hour (5 pictures)** looping, rain and snow, over NASA terrain, centred on `SharedPlace.place`.
+- Data (`RadarData.kt`), all open, no keys:
+  - Observed: Environment Canada GeoMet WMS `https://geo.weather.gc.ca/geomet`, layers `RADAR_1KM_RRAI` (rain) and `RADAR_1KM_RSNO` (snow); it includes the US NEXRAD composite. Time dimension 6-minute steps; latest time read from `GetCapabilities` (`default` attribute). Forecast: layers `Radar_1km_RainPrecipRate-Extrapolation` and `Radar_1km_SnowPrecipRate-Extrapolation` with `time=` in the future (the service's own extrapolation, up to about +72 min). WMS 1.3.0 EPSG:4326 uses **lat,lon** bbox order.
+  - Terrain: NASA GIBS `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi`, layers `BlueMarble_ShadedRelief,Coastlines_15m`, WMS **1.1.1** (lon,lat order), JPEG 640 px. Fetched only while Terrain is on, once per place + range.
+  - Picture box = square around the place, range km each way (`box()`: equirectangular, longitude span scaled by cos(lat)); 420 px per radar picture; 4 concurrent requests; frames with no pixels are detected by scanning alpha (`hasPixels`) to show "No rain or snow within X".
+  - Borders: Natural Earth 10 m lines (public domain) clipped to North America and simplified, stored as text assets (`borders_international.txt`: 161 lines; `borders_provincial.txt`: 2362 lines; each line = `lon,lat lon,lat ...`). Regenerate with a script like the one used (download `ne_10m_admin_0_boundary_lines_land` and `ne_10m_admin_1_states_provinces_lines` geojson from github.com/nvkelso/natural-earth-vector, clip to lat 17-72, lon -170 to -50, Douglas-Peucker 0.004 deg). `Borders.fit()` pre-projects the lines that touch the current box to 0-1 coordinates.
+- Drawing (`MapCanvas`): dark base, optional terrain + 40% scrim, rain then snow bitmaps, **provincial/state borders dotted, country borders dashed** (white), optional dashed range rings at 50% and 98% with labels in the chosen distance unit, place dot.
+- Controls (below the map in portrait, right of it in landscape): Play/Pause, range **100 / 200 / 400 km** (shown as mi when Distance is imperial; saved), **Terrain** and **Rings** toggles (independent, saved, default on), then the OBSERVED/FORECAST label with clock time and "N min ago / Now / in N min", a status line (loading, error, no precipitation), the **scrubber** (one segment per picture, blue = observed, amber = forecast; tap one to stop the loop there), and the credits text.
+- **Tap the map** -> it fills the window on a fully opaque dark backdrop (like the opened graphs), with a small time label in its corner; tap again or Back to close.
+- Landscape: map is the full height (`maxHeight - 12dp`, at most `maxWidth - 240dp`), title and controls on the right (title has 130dp end padding to clear the cog).
+- Refresh: every 6 min while the page is active; retry after 30 s on failure. Prefs: SharedPreferences `summit_radar` (`range`, `terrain`, `rings`).
+- **Tested on the phone:** portrait at 200 and 400 km (rain over Vancouver Island visible), landscape layout and tap-to-expand, borders, toggles shown on. **Not tested:** the Terrain/Rings buttons switched off, loop smoothness, a refresh after 6 min, 100 km, mi labels, other places, offline behaviour. No legend for rain intensity yet; no tap-to-pick rain/snow.
+
+## Glass look (`core/Glass.kt`) - keep consistent
+- `GlassCard(aurora, modifier, title, index, inset, content)` - frosted card with chamfered edge, shadow, grain, per-card random crack pattern (saved with `rememberSaveable` so it survives scrolling/rotation) and a staggered entrance animation played once. `index` staggers the entrance. Cards inside overlays use `index = 0` (so the opened graph/radar animates in; a screenshot taken instantly shows a half-faded card).
+- `AuroraBackground(rememberAuroraState())` - the moving dark aurora; every page makes its own.
+- Past performance work (commit `8c54be8`): no live blur, a cached ice layer, always-built flow layout, release build type. **Judge speed on a release build**, never debug. Do not add live blur.
+- `LocalCompact` shrinks cards in landscape.
+
+## Build, install, test (Windows, PowerShell)
+```
+$env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"; $env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
+cd C:\dev\summit-android; .\gradlew.bat :app:assembleRelease
+$adb="$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"; $ph="R5CT4466SSR"
+& $adb -s $ph install -r app\build\outputs\apk\release\app-release.apk
+& $adb -s $ph shell am force-stop app.summit.home; & $adb -s $ph shell am start -n app.summit.home/.MainActivity
+```
+- A build takes about 30-45 s. Check `BUILD SUCCESSFUL`; errors print as `e: file:///...`. Filter with `Select-String -Pattern "^e: |BUILD FAILED|BUILD SUCC"`.
+- **Screenshots:** `adb shell screencap -p /sdcard/x.png` then `adb pull`, then look at it with the Read tool. The phone is 1440x3088 (portrait); Read shows it scaled to 1201x2576, so **multiply displayed coordinates by 1.2** for `adb shell input tap`. Landscape is 3088x1440 (displayed 2576x1201).
+- **Keep the phone awake while testing:** `adb shell svc power stayon true`, `input keyevent KEYCODE_WAKEUP`. **If the phone locks (screenshots come out black, `dumpsys window | Select-String mCurrentFocus` shows `Bouncer`) Claude cannot unlock it** (`wm dismiss-keyguard` fails on a secure lock): ask Paul to unlock.
+- **Rotate for tests:** `settings put system accelerometer_rotation 0` then `user_rotation 0` (portrait) or `1` (landscape). **Always restore afterwards:** `settings put system user_rotation 0; settings put system accelerometer_rotation 1; settings put global stay_on_while_plugged_in 0`, and `am force-stop app.summit.home`.
+- Useful taps (portrait, original pixels): cog about (1306, 246); C/F pill about (1330, 330); swipe between pages with `input swipe 1200 1500 200 1500 300` (to the right page) / reverse.
+- Scrolling with `input swipe` works; run long swipes in the background (`Start-Process`) to capture a mid-swipe frame.
+- There are no unit tests or CI yet. Host tests were a thing in the ESP project only.
+
+## Editing tips (this machine)
+- Files are LF in the working tree; git prints "LF will be replaced by CRLF" warnings (harmless). When scripting edits in PowerShell, read with `.Replace("`r`n","`n")`, assert each anchor exists exactly where expected, and write back. A small helper `EditFile($path, @(@($old,$new), ...))` was used all session (multi-pair arrays need `@( @(a,b), @(c,d) )`, a single pair needs `,@(a,b)`). Prefer the Edit tool for single edits.
+- Python on Windows needs `C:/dev/...` paths, not `/c/dev/...`.
+- `git add -A; git commit -q -m "..."` - the PowerShell tool reports exit code 255 after git writes warnings even when the commit succeeded: check `git log --oneline | Select -First 1`.
+- Long builds can be moved to the background by the tool; wait for its notification, then read its output file.
+
+## Data sources and licences (keep the credits in step)
+- Open-Meteo (CC BY 4.0): forecast, geocoding. Ski areas: OpenSkiMap / OpenStreetMap contributors (ODbL).
+- Radar: Environment Canada GeoMet (Open Government Licence - Canada) and NOAA. Terrain: NASA GIBS. Borders: Natural Earth (public domain).
+- Avalanche forecasts: not used. (In the ESP project Paul dropped avalanche features because no openly licensed BC danger forecast exists; do not propose them.)
+
+## Decisions already made (do not re-litigate)
+- Heads Up is a panel only inside the mountain tile; goggles stay put; no blur.
+- Sun/moon top left; moon is a true crescent.
+- Settings = a cog top right (not the old bottom pill). Cog sits inside each page and slides with it.
+- Weather is the default start page; Mountain left, Radar right.
+- Units: two switches in Settings (temperature, distance) + the C/F pill for both + per-graph toggles for single measurements (saved).
+- Pressure number tile removed; the pressure graph stays.
+- Radar: terrain and rings are separate switches; borders always on; status text not on the map.
+
+## Open items / ideas (nothing here is started unless stated)
+- **Paul is testing everything on 2026-12-05 and will report in the evening.** Start the next session by asking how it went and what he found.
+- Next features in Paul's order: **Calendar, then Alarms** (he had not chosen details). Ask for the design first (what to show, where events come from). Alarms on Android means `AlarmManager`/exact-alarm permission and notifications: plan permissions early.
+- Radar polish ideas (not requested): rain-intensity legend, tap to read rain/snow type or rate, animation smoothness check, caching pictures between visits, a Radar module on/off.
+- Mountain polish noted but not done: dawn/dusk/rain/fog looks and snow effects not re-checked after the last changes; landscape opened-graph view not rechecked; snow-by-hour bars not seen with real snow in the forecast; long resort names next to the cog/C-F pill not checked on small screens.
+- Before any release: remove the Developer block (and `DevOptions`), add a proper About/credits screen, check attribution wording, consider moving the Radar credits there, add a real app icon check (`design/` has the icon sources), decide on a Play Store / F-Droid path (Paul wants it free and open source; no licence file chosen yet).
+- Known limits: the Radar forecast is extrapolation only (no model); radar frames cover only North America; the ski-area list is BC and Alberta only; Open-Meteo has no radar-based nowcast.
