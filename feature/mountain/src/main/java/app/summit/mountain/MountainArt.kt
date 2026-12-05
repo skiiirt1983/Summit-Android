@@ -194,7 +194,7 @@ class MountainShape(val name: String, val w: Float, val h: Float, dropM: Int) {
         val small = if (wide) 1f else 0.6f
         far = makeRidge(wi, hi, 0.76f, (0.19f + 0.10f * unit(seed, 5)) * small, (3.2f + 2.2f * unit(seed, 6)) * spread, seed + 11)
         main = makeRidge(wi, hi, 0.88f, 0.20f * small, 3.1f * spread, seed + 23, peaks)
-        near = makeRidge(wi, hi, 1.0f, 0.12f * small, 2.4f * spread, seed + 37)
+        near = makeRidge(wi, hi, 0.99f, 0.20f * small, 2.4f * spread, seed + 37)
 
         // To scale: the summit stands as high as this resort's vertical drop deserves, its foot on the foot line.
         val foot = footY.toInt()
@@ -406,13 +406,10 @@ private fun DrawScope.paintScene(s: MountainShape, p: Pal, light: SkyLight, wx: 
     for (x in 0 until s.wi step 2) if (x == 0) crest.moveTo(0f, s.main[0].toFloat()) else crest.lineTo(x.toFloat(), s.main[x].toFloat())
     drawPath(crest, p.litHi.copy(alpha = 0.55f), style = Stroke(1.2f * px))
 
-    // Treeline at the foot of the mountain, the near hills, then the front rows: little 3-D pines.
-    forest(s, p, 501, px, 0.050f, 0.085f, 0.45f) { _, r -> s.footY - 0.012f * s.hi + r * 0.05f * s.hi }
+    // The near hills, with one row of small dark spruces along them (as on the board).
     drawPath(ridgePath(s.near, w, h), Brush.verticalGradient(listOf(p.nearHi, p.nearLo), startY = s.near.min().toFloat(), endY = h))
-    forest(s, p, 601, px, 0.085f, 0.130f, 0.14f) { x, r -> s.near[x.toInt().coerceIn(0, s.wi - 1)] + (0.2f + r * 0.8f) * 0.04f * s.hi }
-    forest(s, p, 701, px, 0.140f, 0.210f, 0f) { _, r -> s.hi * (0.945f + 0.065f * r) }
+    pines(s, p)
 }
-
 private fun DrawScope.orb(x: Float, y: Float, r: Float, disc: Color, around: Color, strength: Float) {
     val halo = r * 3.4f
     drawCircle(Brush.radialGradient(listOf(around.copy(alpha = strength), Color.Transparent), Offset(x, y), halo), halo, Offset(x, y))
@@ -428,55 +425,40 @@ private fun ridgePath(top: IntArray, w: Float, h: Float): Path = Path().apply {
 }
 
 /**
- * One row of pines. Each tree is stacked boughs, every bough split into a lit half (the sun's side, as on the mountain)
- * and a shaded half, with a cap of snow and a small trunk: that is what gives them their depth. [mist] fades a distant row
- * into the haze.
+ * One row of spruces along the near hills: flat dark silhouettes, stacked boughs that widen down the tree, each its own
+ * size, close together, so they read as a forest edge rather than as separate trees.
  */
-private fun DrawScope.forest(
-    s: MountainShape, p: Pal, seed: Int, px: Float, hMin: Float, hMax: Float, mist: Float, baseAt: (Float, Float) -> Float,
-) {
+private fun DrawScope.pines(s: MountainShape, p: Pal) {
     val w = size.width
-    val h = size.height
-    val shade = lerp(p.pine, p.haze, mist)
-    val lit = lerp(lerp(p.pine, p.shadeLo, 0.6f), p.haze, mist)
-    val snowLit = lerp(p.litHi, p.haze, mist * 0.6f)
-    val snowShade = lerp(lerp(p.shadeHi, p.shadeLo, 0.25f), p.haze, mist * 0.6f)
-    val litP = Path(); val shadeP = Path(); val snowLitP = Path(); val snowShadeP = Path(); val trunkP = Path()
-    val step = h * hMax * 0.42f
-    var x = -step * 0.5f
+    val small = if (s.wide) 1f else 0.6f
+    val treeH = max(6f, size.height / 13f * small)
+    val path = Path()
+    var x = 0
     var i = 0
-    while (x < w + step) {
-        val r1 = unit(seed, i * 3)
-        val r2 = unit(seed, i * 3 + 1)
-        val r3 = unit(seed, i * 3 + 2)
-        val th = h * (hMin + (hMax - hMin) * r1)
-        val cx = x + (r2 - 0.5f) * step * 0.8f
-        val base = baseAt(cx, r3)
-        val hw = th * (0.22f + 0.08f * r2)
-        trunkP.addRect(androidx.compose.ui.geometry.Rect(cx - hw * 0.13f, base - th * 0.10f, cx + hw * 0.13f, base))
-        val tiers = 4
-        for (k in 0 until tiers) {
-            val topY = base - th + th * 0.24f * k
-            val botY = base - th * 0.08f - th * 0.22f * (tiers - 1 - k)
-            val half = hw * (0.45f + 0.55f * (k + 1f) / tiers)
-            val notch = botY - (botY - topY) * 0.10f
-            litP.moveTo(cx, topY); litP.lineTo(cx - half, botY); litP.lineTo(cx, notch); litP.close()
-            shadeP.moveTo(cx, topY); shadeP.lineTo(cx + half, botY); shadeP.lineTo(cx, notch); shadeP.close()
-            val f = 0.46f
-            val yf = topY + (botY - topY) * f
-            snowLitP.moveTo(cx, topY); snowLitP.lineTo(cx - half * f, yf); snowLitP.lineTo(cx, yf - (botY - topY) * 0.07f); snowLitP.close()
-            snowShadeP.moveTo(cx, topY); snowShadeP.lineTo(cx + half * f, yf); snowShadeP.lineTo(cx, yf - (botY - topY) * 0.07f); snowShadeP.close()
+    while (x < w) {
+        val th = (treeH * (0.45f + 0.75f * unit(s.seed + 81, i))).toInt()
+        val half = max(2, th / 4)
+        val foot = s.near[x.coerceIn(0, s.wi - 1)] + (unit(s.seed + 82, i) * treeH * 0.6f).toInt() + th / 6
+        val cx = x.toFloat()
+        val tip = foot - th.toFloat()
+        fun reach(t: Float) = half * t * (0.55f + 0.45f * ((t * 4f) % 1f))
+        val rights = ArrayList<Offset>()
+        for (k in 0 until 4) {
+            val t0 = k / 4f
+            val t1 = (k + 1) / 4f - 0.001f
+            rights += Offset(cx + reach(t0), tip + th * t0)
+            rights += Offset(cx + reach(t1), tip + th * t1)
         }
-        x += step * (0.8f + 0.5f * r2)
+        path.moveTo(cx, tip)
+        for (o in rights) path.lineTo(o.x, o.y)
+        for (o in rights.asReversed()) path.lineTo(2 * cx - o.x, o.y)
+        path.close()
+        path.addRect(androidx.compose.ui.geometry.Rect(cx - 1.5f, foot.toFloat(), cx + 1.5f, foot + 3f))
+        x += max(2, (half * (0.7f + 1.5f * unit(s.seed + 83, i))).toInt())
         i++
     }
-    drawPath(trunkP, shade)
-    drawPath(shadeP, shade)
-    drawPath(litP, lit)
-    drawPath(snowShadeP, snowShade.copy(alpha = 0.9f))
-    drawPath(snowLitP, snowLit.copy(alpha = 0.95f))
+    drawPath(path, p.pine)
 }
-
 // ---------------------------------------------------------------------------------------------
 // Things that move.
 
@@ -563,7 +545,7 @@ private fun DrawScope.snow(s: MountainShape, sec: Float, fall: Int, color: Color
         val z = unit(s.seed + 401, i)
         val x0 = unit(s.seed + 402, i) * w
         val y0 = unit(s.seed + 403, i) * h
-        val r = (0.8f + 2.8f * z * z) * px
+        val r = (0.5f + 1.6f * z * z) * px
         val speed = (26f + 62f * z) * px * speedK
         val y = (y0 + sec * speed) % h
         val x = ((x0 + sin(sec * (0.6f + 0.5f * z) + i) * (10f + 16f * z) * px + sec * 7f * z * px) % w + w) % w

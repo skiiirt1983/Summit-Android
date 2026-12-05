@@ -9,7 +9,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import android.os.Build
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import app.summit.core.DevOptions
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.background
@@ -113,7 +117,21 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
     val hz = rememberAuroraState()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    LaunchedEffect(resort) {
+    // Developer: step through every time of day and weather, a few seconds each.
+    LaunchedEffect(DevOptions.cycling) {
+        if (!DevOptions.cycling) return@LaunchedEffect
+        val lights = listOf("dawn", "day", "dusk", "night")
+        val skies = listOf("clear", "cloudy", "overcast", "fog", "snow", "rain")
+        var i = 0
+        while (true) {
+            DevOptions.light = lights[(i / skies.size) % lights.size]
+            DevOptions.weather = skies[i % skies.size]
+            delay(3_000L)
+            i++
+        }
+    }
+
+    LaunchedEffect(resort, DevOptions.reloadTick) {
         val r = resort ?: return@LaunchedEffect
         while (true) {
             try {
@@ -144,7 +162,14 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                 val small = Modifier.width(cardW).aspectRatio(1f)
                 val top = d.bands.first()
                 Column(
-                    Modifier.fillMaxSize().graphicsLayer { alpha = 1f - headsP * 0.98f }.verticalScroll(rememberScrollState())
+                    Modifier.fillMaxSize().graphicsLayer {
+                        // everything behind the Heads Up blurs out (the blur needs Android 12; older phones just dim)
+                        if (Build.VERSION.SDK_INT >= 31) {
+                            alpha = 1f - headsP * 0.40f
+                            val r = 28f * density * headsP
+                            renderEffect = if (headsP > 0.01f) BlurEffect(r, r, TileMode.Decal) else null
+                        } else alpha = 1f - headsP * 0.9f
+                    }.verticalScroll(rememberScrollState())
                         .padding(start = Dim.screenPad, end = Dim.screenPad, bottom = Dim.screenPad),
                 ) {
                     Column(Modifier.height(headerH).clickable { searching = true }, verticalArrangement = Arrangement.Center) {
@@ -192,7 +217,6 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                 }
                 if (headsP > 0.01f) {
                     Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { headsOpen = false })
-                    CardDots(8, Modifier.fillMaxSize().graphicsLayer { alpha = headsP })
                 }
                 HeadsUpDrawer(
                     lines = d.heads, resortName = d.resort.name, progress = headsP,
@@ -282,7 +306,15 @@ private fun HeroMountain(d: Mountain, animate: Boolean) {
         val hi = d.resort.hi
         val drop = if (lo != null && hi != null) hi - lo else 700
         val shape = remember(d.resort.name, wPx, hPx, drop) { MountainShape(d.resort.name, wPx, hPx, drop) }
-        MountainArt(shape, d.bands[d.bands.size / 2].code, d.light, d.fall, animate)
+        // The developer switches (Settings) can force a sky to look at.
+        val light = when (DevOptions.light) { "dawn" -> SkyLight.Dawn; "day" -> SkyLight.Day; "dusk" -> SkyLight.Dusk; "night" -> SkyLight.Night; else -> d.light }
+        val code = when (DevOptions.weather) { "clear" -> 0; "cloudy" -> 2; "overcast" -> 3; "fog" -> 45; "snow" -> 73; "rain" -> 63; else -> d.bands[d.bands.size / 2].code }
+        val fall = if (DevOptions.fall >= 0) DevOptions.fall else d.fall
+        MountainArt(shape, code, light, fall, animate)
+        if (DevOptions.light != "auto" || DevOptions.weather != "auto") {
+            Text("${DevOptions.light} - ${DevOptions.weather}", color = Ice.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).background(Color(0x99061426), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
+        }
 
         val chipWPx = with(density) { ChipW.toPx() }
         val chipHPx = with(density) { ChipH.toPx() }

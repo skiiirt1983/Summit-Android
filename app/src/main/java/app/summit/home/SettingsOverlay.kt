@@ -7,6 +7,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import app.summit.core.DevOptions
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,6 +68,7 @@ fun SettingsOverlay(
             SharedPlace.problem?.let {
                 Text(it, color = Ice.Amber, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp))
             }
+            DeveloperBlock()
             Text(
                 "Weather: Open-Meteo.com (CC BY 4.0). Ski areas: OpenSkiMap / OpenStreetMap contributors (ODbL).",
                 color = Ice.Pale.copy(alpha = 0.6f), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -96,5 +100,48 @@ private fun SettingsRow(title: String, note: String, onClick: () -> Unit, accent
             Text(title, color = Ice.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text(note, color = Ice.Pale, fontSize = 13.sp)
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Chips(options: List<String>, selected: String, onPick: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { o ->
+            val on = o == selected
+            Text(
+                o, color = if (on) Color(0xFF031018) else Ice.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.background(if (on) Ice.Cyan else Color(0x33A8D8FF), RoundedCornerShape(14.dp))
+                    .clickable { onPick(o) }.padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+/** Things for trying the app out: force a sky, simulate a missing location. Nothing here is saved. */
+@Composable
+private fun DeveloperBlock() {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = 6.dp)) {
+            Text("DEVELOPER", color = Ice.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+            Text("For testing. Forgotten when the app restarts.", color = Ice.Pale, fontSize = 13.sp)
+        }
+        Text("Time of day", color = Ice.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        Chips(listOf("auto", "dawn", "day", "dusk", "night"), DevOptions.light) { DevOptions.light = it }
+        Text("Weather", color = Ice.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        Chips(listOf("auto", "clear", "cloudy", "overcast", "fog", "snow", "rain"), DevOptions.weather) { DevOptions.weather = it }
+        Text("Snow strength", color = Ice.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        val names = listOf("auto", "light", "steady", "heavy")
+        Chips(names, names[DevOptions.fall + 1]) { DevOptions.fall = names.indexOf(it) - 1 }
+        SettingsRow(if (DevOptions.cycling) "Stop cycling" else "Cycle through every sky", "Dawn, day, dusk and night, each in clear, cloud, overcast, fog, snow and rain: 3 seconds each. Go back to the Mountain page to watch.", {
+            DevOptions.cycling = !DevOptions.cycling
+            if (!DevOptions.cycling) { DevOptions.light = "auto"; DevOptions.weather = "auto" }
+        }, accent = true)
+        SettingsRow("Simulate: location not found", "Shows the amber warning on the Mountain page", {
+            SharedPlace.problem = "Can't find your location. Is location switched on?"
+        })
+        SettingsRow("Clear the location warning", "", { SharedPlace.problem = null })
+        SettingsRow("Reload the weather now", "Fetches fresh data for both pages", { DevOptions.reloadTick++ })
+        SettingsRow("Reset test switches", "Back to the real sky", { DevOptions.reset() })
     }
 }

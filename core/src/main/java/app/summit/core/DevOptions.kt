@@ -1,0 +1,29 @@
+package app.summit.core
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/**
+ * Switches for trying things that are hard to reach on a real phone (a night sky at noon, snow on a clear day).
+ * They live in memory only: restarting the app puts everything back to the real thing.
+ */
+object DevOptions {
+    /** "auto", "dawn", "day", "dusk" or "night". */
+    var light by mutableStateOf("auto")
+
+    /** "auto", "clear", "cloudy", "overcast", "fog", "snow" or "rain". */
+    var weather by mutableStateOf("auto")
+
+    /** Snow intensity: -1 follows the weather, 0 light, 1 steady, 2 heavy. */
+    var fall by mutableIntStateOf(-1)
+
+    /** True while every sky is being shown in turn. */
+    var cycling by mutableStateOf(false)
+
+    /** Bumped to make the pages fetch fresh data now. */
+    var reloadTick by mutableIntStateOf(0)
+
+    fun reset() { cycling = false; light = "auto"; weather = "auto"; fall = -1 }
+}
