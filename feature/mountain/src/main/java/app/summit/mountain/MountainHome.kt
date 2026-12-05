@@ -114,6 +114,8 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
     val resort = remember(place, pinned, resorts) { pinned ?: ResortStore.nearest(resorts, place) }
     var searching by remember { mutableStateOf(false) }
     var headsOpen by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf<GraphTile?>(null) }
+    BackHandler(enabled = open != null) { open = null }
     val headsP by animateFloatAsState(if (headsOpen) 1f else 0f, tween(380, easing = FastOutSlowInEasing), label = "heads")
     BackHandler(enabled = headsOpen) { headsOpen = false }
     var data by remember { mutableStateOf<Mountain?>(null) }
@@ -160,11 +162,12 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
             )
         } else {
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                val cols = if (landscape) 3 else 2
+                val cols = if (landscape) 4 else 2
                 val headerH = if (landscape) 64.dp else 104.dp
                 val cardW = (maxWidth - Dim.screenPad * 2 - Dim.gap * (cols - 1)) / cols - 1.dp
                 val small = Modifier.width(cardW).aspectRatio(1f)
                 val top = d.bands.first()
+                val tiles = remember(d) { buildTiles(d) }
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                         .padding(start = Dim.screenPad, end = Dim.screenPad, bottom = Dim.screenPad),
@@ -200,6 +203,16 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                         GlassCard(hz, small, "Snow depth", 5) {
                             Stat(d.snowDepthCm?.let { cm(it) } ?: "-", " cm", "Model estimate")
                         }
+                        val hr = d.hourly
+                        GlassCard(hz, small, "Pressure", 8) { Stat(hr.now(hr.pressure)?.let { "%.1f".format(it) } ?: "-", " kPa", "Sea level") }
+                        GlassCard(hz, small, "Humidity", 9) { Stat(hr.now(hr.humidity)?.let { "${it.roundToInt()}" } ?: "-", " %", "Relative") }
+                        GlassCard(hz, small, "Visibility", 10) { Stat(hr.now(hr.visKm)?.let { "${it.roundToInt()}" } ?: "-", " km", "Model estimate") }
+                        GlassCard(hz, small, "Cloud cover", 11) { Stat(hr.now(hr.cloud)?.let { "${it.roundToInt()}" } ?: "-", " %", "Of the sky") }
+                        GlassCard(hz, small, "Peak gust, 24 h", 12) { Stat(hr.peak(hr.gust)?.let { "${it.roundToInt()}" } ?: "-", " km/h", "At the summit") }
+                        GlassCard(hz, small, "Today", 13) {
+                            val td = d.days.firstOrNull { it.isToday }
+                            Stat(td?.let { deg(it.hiC) } ?: "-", "", td?.let { "Low ${deg(it.loC)}" } ?: "")
+                        }
                         GlassCard(hz, small, "Next storm", 6) {
                             val next = d.days.filter { it.date > (d.days.firstOrNull { x -> x.isToday }?.date ?: "") && it.snowCm >= 1.0 }
                                 .maxByOrNull { it.snowCm }
@@ -208,10 +221,28 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                         }
                     }
 
-                    GlassCard(hz, Modifier.padding(top = Dim.gap).fillMaxWidth().height(220.dp), "Snow, 3 days back and 7 ahead", 7) {
-                        SnowGraph(d.days)
+                    FlowRow(
+                        Modifier.padding(top = Dim.gap),
+                        horizontalArrangement = Arrangement.spacedBy(Dim.gap),
+                        verticalArrangement = Arrangement.spacedBy(Dim.gap),
+                        maxItemsInEachRow = cols,
+                    ) {
+                        tiles.forEachIndexed { i, t ->
+                            GlassCard(hz, small.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { open = t }, t.title, 20 + i) {
+                                GraphBody(t, false)
+                            }
+                        }
                     }
                 }
+            }
+        }
+        open?.let { t ->
+            Box(
+                Modifier.fillMaxSize().background(Color(0xD9030A14))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { open = null },
+                contentAlignment = Alignment.Center,
+            ) {
+                GlassCard(hz, Modifier.padding(16.dp).fillMaxWidth().height(if (landscape) 330.dp else 460.dp), t.title + t.unit, 0) { GraphBody(t, true) }
             }
         }
         if (searching) {
@@ -352,7 +383,7 @@ private fun BandChip(b: Band) {
 }
 /** Daily snowfall bars: the three days before today dimmer, today outlined, the rest of the week ahead. */
 @Composable
-private fun SnowGraph(days: List<SnowDay>) {
+internal fun SnowGraph(days: List<SnowDay>, big: Boolean = true) {
     val measurer = rememberTextMeasurer()
     Canvas(Modifier.fillMaxSize()) {
         if (days.isEmpty()) return@Canvas
@@ -376,11 +407,11 @@ private fun SnowGraph(days: List<SnowDay>) {
             if (day.isToday) drawRoundRect(Ice.White, Offset(x, top), Size(bw, bh), CornerRadius(6.dp.toPx()),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
             if (day.snowCm >= 0.5) {
-                val t = measurer.measure(cm(day.snowCm), TextStyle(color = Ice.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
+                val t = measurer.measure(cm(day.snowCm), TextStyle(color = Ice.White, fontSize = if (big) 11.sp else 8.sp, fontWeight = FontWeight.SemiBold))
                 drawText(t, topLeft = Offset(x + (bw - t.size.width) / 2, top - t.size.height - 1.dp.toPx()))
             }
-            val label = LocalDate.parse(day.date).dayOfWeek.getDisplayName(DateStyle.SHORT, Locale.getDefault()).take(2)
-            val l = measurer.measure(label, TextStyle(color = if (day.isToday) Ice.White else Ice.Pale, fontSize = 11.sp))
+            val label = LocalDate.parse(day.date).dayOfWeek.getDisplayName(DateStyle.SHORT, Locale.getDefault()).take(if (big) 3 else 1)
+            val l = measurer.measure(label, TextStyle(color = if (day.isToday) Ice.White else Ice.Pale, fontSize = if (big) 11.sp else 9.sp))
             drawText(l, topLeft = Offset(x + (bw - l.size.width) / 2, size.height - l.size.height))
         }
     }

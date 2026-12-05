@@ -32,6 +32,18 @@ data class Band(
 
 data class SnowDay(val date: String, val snowCm: Double, val hiC: Double, val loC: Double, val isToday: Boolean)
 
+/** Hour-by-hour series from a day back to two days ahead; [nowIdx] is "now". Bands are summit first; missing hours are null. */
+class Hourly(
+    val times: List<LocalDateTime>, val nowIdx: Int,
+    val temp: List<List<Double?>>, val feels: List<Double?>, val freezing: List<Double?>,
+    val wind: List<Double?>, val gust: List<Double?>, val snow: List<Double?>,
+    val pressure: List<Double?>, val cloud: List<Double?>, val humidity: List<Double?>,
+    val precipProb: List<Double?>, val visKm: List<Double?>, val depthCm: List<Double?>,
+) {
+    fun now(s: List<Double?>): Double? = s.getOrNull(nowIdx)
+    fun peak(s: List<Double?>): Double? = s.drop(nowIdx).take(25).filterNotNull().maxOrNull()
+}
+
 data class Mountain(
     val resort: Resort,
     val bands: List<Band>,          // summit first, base last (one entry when elevations are unknown)
@@ -44,6 +56,7 @@ data class Mountain(
     val light: SkyLight,            // dawn, day, dusk or night at the resort
     val fall: Int,                  // 0 light, 1 steady, 2 heavy snow (for the falling-snow effect)
     val heads: List<HeadsLine>,     // what a skier should know about the next 24 hours
+    val hourly: Hourly,
 )
 
 object MountainRepository {
@@ -85,6 +98,21 @@ object MountainRepository {
         fun dayTime(key: String) = runCatching { LocalDateTime.parse(d.getJSONArray(key).getString(todayIdx)) }.getOrNull()
         val isDay = mid.getJSONObject("current").optInt("is_day", 1) == 1
         val light = skyLight(LocalDateTime.parse(now), dayTime("sunrise"), dayTime("sunset"), isDay)
+        val from = maxOf(0, idx - 24)
+        val to = minOf(times.length(), idx + 49)
+        fun ser(o: JSONObject, key: String, scale: Double = 1.0): List<Double?> {
+            val a = o.getJSONObject("hourly").optJSONArray(key) ?: return List(to - from) { null }
+            return (from until to).map { if (a.isNull(it)) null else a.optDouble(it) * scale }
+        }
+        val summitAnswer = answers.first()
+        val hourlySeries = Hourly(
+            times = (from until to).map { LocalDateTime.parse(times.getString(it)) }, nowIdx = idx - from,
+            temp = answers.map { ser(it, "temperature_2m") }, feels = ser(summitAnswer, "apparent_temperature"),
+            freezing = ser(mid, "freezing_level_height"), wind = ser(summitAnswer, "wind_speed_10m"),
+            gust = ser(summitAnswer, "wind_gusts_10m"), snow = ser(mid, "snowfall"),
+            pressure = ser(mid, "pressure_msl", 0.1), cloud = ser(mid, "cloud_cover"), humidity = ser(mid, "relative_humidity_2m"),
+            precipProb = ser(mid, "precipitation_probability"), visKm = ser(mid, "visibility", 0.001), depthCm = ser(mid, "snow_depth", 100.0),
+        )
         val midCode = mid.getJSONObject("current").optInt("weather_code", 0)
         Mountain(
             resort = r,
@@ -98,6 +126,7 @@ object MountainRepository {
             light = light,
             fall = snowFall(midCode),
             heads = buildHeads(levels.map { it.second }, answers, idx, dayTime("sunrise"), dayTime("sunset")),
+            hourly = hourlySeries,
         )
     }
 
@@ -113,7 +142,8 @@ object MountainRepository {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${r.lat}&longitude=${r.lon}" +
             (if (elevation != null) "&elevation=$elevation" else "") +
             "&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,weather_code,is_day" +
-            "&hourly=snowfall,freezing_level_height,snow_depth,rain,showers,wind_gusts_10m" +
+            "&hourly=snowfall,freezing_level_height,snow_depth,rain,showers,wind_gusts_10m,temperature_2m,apparent_temperature," +
+            "wind_speed_10m,pressure_msl,cloud_cover,relative_humidity_2m,visibility,precipitation_probability" +
             "&daily=snowfall_sum,temperature_2m_max,temperature_2m_min,sunrise,sunset" +
             "&past_days=3&forecast_days=8&timezone=auto"
         val conn = URL(url).openConnection() as HttpURLConnection
