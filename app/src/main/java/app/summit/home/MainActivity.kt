@@ -8,7 +8,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -87,15 +91,14 @@ private fun Summit() {
                 )
             }
         }
-        Text(
-            "Settings",
-            color = Ice.Pale, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(bottom = 10.dp, end = 16.dp)
-                .background(Color(0x55061426), RoundedCornerShape(14.dp))
-                .clickable { screen = Screen.Settings }
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-        )
+        // Settings: the full-colour cog (not tinted), top right below the status bar
+        Box(
+            Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 6.dp, end = 12.dp)
+                .size(44.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { screen = Screen.Settings },
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(painterResource(R.drawable.ic_settings_cog), "Settings", Modifier.size(32.dp))
+        }
         when (screen) {
             Screen.None -> {}
             Screen.Settings -> SettingsOverlay(

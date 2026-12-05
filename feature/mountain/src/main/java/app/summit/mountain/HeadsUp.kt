@@ -89,7 +89,7 @@ internal fun buildHeads(
         else HeadsLine("Summit gusts up to ${best.roundToInt()}\u00A0km/h", 0)
     }
     if (lo <= hi) lines += HeadsLine("Freezing level ${lo.roundToInt()} m to ${hi.roundToInt()} m", 0)
-    if (sunrise != null && sunset != null) lines += HeadsLine("Sunrise ${sunrise.format(clockFmt)}  -  sunset ${sunset.format(clockFmt)}", 3)
+    if (sunrise != null && sunset != null) lines += HeadsLine("Sunrise\u00A0${sunrise.format(clockFmt).replace(' ', '\u00A0')}  -  Sunset\u00A0${sunset.format(clockFmt).replace(' ', '\u00A0')}", 3)
     return lines
 }
 
