@@ -85,18 +85,20 @@ fun AuroraBackground(hazeState: HazeState, modifier: Modifier = Modifier) {
         drawRect(Color.Black)
         val w = size.width
         val h = size.height
+        // glow sizes follow the SHORTER side, so a wide landscape screen is not flooded with light
+        val s = min(w, h)
         val a = p * 2f * PI.toFloat()
         fun blob(c: Offset, r: Float, color: Color) =
             drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), c, r), r, c)
         // dark and cold: deep navy glows only, so the frost on the cards is what catches the eye
-        blob(Offset(w * (0.18f + 0.16f * sin(a)), h * (0.14f + 0.06f * cos(a))), w * 0.95f, Ice.Blue.copy(alpha = 0.24f))
-        blob(Offset(w * (0.85f + 0.10f * cos(a * 2)), h * (0.38f + 0.08f * sin(a))), w * 0.85f, Ice.Slate.copy(alpha = 0.55f))
-        blob(Offset(w * (0.30f + 0.20f * cos(a)), h * (0.66f + 0.07f * sin(a * 2))), w * 0.90f, Color(0xFF1E3A8A).copy(alpha = 0.30f))
-        blob(Offset(w * (0.75f + 0.12f * sin(a)), h * (0.92f + 0.04f * cos(a))), w * 0.80f, Ice.Cyan.copy(alpha = 0.10f))
+        blob(Offset(w * (0.18f + 0.16f * sin(a)), h * (0.14f + 0.06f * cos(a))), s * 0.95f, Ice.Blue.copy(alpha = 0.24f))
+        blob(Offset(w * (0.85f + 0.10f * cos(a * 2)), h * (0.38f + 0.08f * sin(a))), s * 0.85f, Ice.Slate.copy(alpha = 0.55f))
+        blob(Offset(w * (0.30f + 0.20f * cos(a)), h * (0.66f + 0.07f * sin(a * 2))), s * 0.90f, Color(0xFF1E3A8A).copy(alpha = 0.30f))
+        blob(Offset(w * (0.75f + 0.12f * sin(a)), h * (0.92f + 0.04f * cos(a))), s * 0.80f, Ice.Cyan.copy(alpha = 0.10f))
         // small bright shards of light: what the glass bends as they drift behind the cards
-        blob(Offset(w * (0.50f + 0.32f * sin(a * 1.5f)), h * (0.26f + 0.20f * cos(a))), w * 0.34f, Ice.Cyan.copy(alpha = 0.32f))
-        blob(Offset(w * (0.22f + 0.26f * cos(a * 2f)), h * (0.68f + 0.16f * sin(a * 1.3f))), w * 0.30f, Ice.Glow.copy(alpha = 0.24f))
-        blob(Offset(w * (0.80f + 0.14f * sin(a * 2f)), h * (0.52f + 0.18f * cos(a * 1.7f))), w * 0.28f, Ice.Pale.copy(alpha = 0.22f))
+        blob(Offset(w * (0.50f + 0.32f * sin(a * 1.5f)), h * (0.26f + 0.20f * cos(a))), s * 0.34f, Ice.Cyan.copy(alpha = 0.32f))
+        blob(Offset(w * (0.22f + 0.26f * cos(a * 2f)), h * (0.68f + 0.16f * sin(a * 1.3f))), s * 0.30f, Ice.Glow.copy(alpha = 0.24f))
+        blob(Offset(w * (0.80f + 0.14f * sin(a * 2f)), h * (0.52f + 0.18f * cos(a * 1.7f))), s * 0.28f, Ice.Pale.copy(alpha = 0.22f))
     }
 }
 
@@ -256,12 +258,15 @@ fun GlassCard(
         // Title on its own row, content in the space that is left: nothing can sit on the title.
         Column(Modifier.fillMaxSize()) {
             if (title != null) {
+                val compact = LocalCompact.current
                 Text(
                     title.uppercase(),
                     color = Ice.Pale,
-                    fontSize = 11.sp,
+                    fontSize = if (compact) 10.sp else 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.6.sp,
+                    letterSpacing = if (compact) 1.sp else 1.6.sp,
+                    maxLines = 1,
+                    softWrap = false,
                 )
                 Spacer(Modifier.height(Dim.titleGap))
             }

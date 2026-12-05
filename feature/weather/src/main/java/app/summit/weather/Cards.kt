@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.summit.core.GlassCard
 import app.summit.core.Ice
+import app.summit.core.LocalCompact
 import dev.chrisbanes.haze.HazeState
 import java.time.LocalDate
 import java.time.format.TextStyle as DateTextStyle
@@ -72,8 +73,10 @@ private fun compass(d: Int): String {
 }
 
 @Composable
-private fun Big(text: String, size: Int = 44, color: Color = Ice.White) =
-    Text(text, color = color, fontSize = size.sp, fontWeight = FontWeight.Bold, lineHeight = (size + 2).sp)
+private fun Big(text: String, size: Int = 44, color: Color = Ice.White) {
+    val s = size * if (LocalCompact.current) 0.72f else 1f
+    Text(text, color = color, fontSize = s.sp, fontWeight = FontWeight.Bold, lineHeight = (s + 2f).sp)
+}
 
 @Composable
 private fun Sub(text: String, color: Color = Ice.Pale, size: Int = 13) =
@@ -120,8 +123,9 @@ fun SunCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) =
             drawLine(Ice.Pale.copy(alpha = 0.3f), Offset(c.x - r - 10, c.y), Offset(c.x + r + 10, c.y), 2f)
         }
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column { Sub("Sunrise", size = 10); Text(clock12(w.sunriseMin), color = Ice.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-            Column(horizontalAlignment = Alignment.End) { Sub("Sunset", size = 10); Text(clock12(w.sunsetMin), color = Ice.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            val ts = if (LocalCompact.current) 11.sp else 13.sp
+            Column { Sub("Sunrise", size = 10); Text(clock12(w.sunriseMin), color = Ice.White, fontSize = ts, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
+            Column(horizontalAlignment = Alignment.End) { Sub("Sunset", size = 10); Text(clock12(w.sunsetMin), color = Ice.White, fontSize = ts, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
         }
     }
 
@@ -138,7 +142,7 @@ fun DateCard(hz: HazeState, modifier: Modifier, index: Int) {
             )
             Big(d.month.getDisplayName(DateTextStyle.FULL, Locale.getDefault()), 26)
             Big("${d.dayOfMonth}", 56)
-            Sub("${d.year}")
+            if (!LocalCompact.current) Sub("${d.year}")
         }
         Box(
             Modifier.align(Alignment.CenterEnd).width(4.dp).fillMaxHeight(0.5f)
@@ -191,8 +195,8 @@ fun FeelsLikeCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
             Sub(
                 when {
                     delta == 0 -> "Same as actual"
-                    delta < 0 -> "${abs(delta)}° colder than actual"
-                    else -> "$delta° warmer than actual"
+                    delta < 0 -> "${abs(delta)}° colder" + if (LocalCompact.current) "" else " than actual"
+                    else -> "$delta° warmer" + if (LocalCompact.current) "" else " than actual"
                 },
                 size = 12,
             )
@@ -369,7 +373,7 @@ fun UvCard(w: Weather, hz: HazeState, modifier: Modifier, index: Int) {
     val colors = listOf(0xFF22C55E, 0xFF84CC16, 0xFFEAB308, 0xFFF59E0B, 0xFFF97316, 0xFFEF4444, 0xFFDC2626, 0xFFA855F7)
         .map { Color(it) }
     GlassCard(hz, modifier, "UV index", index) {
-        Column(Modifier.align(Alignment.CenterStart)) {
+        Column(Modifier.align(Alignment.CenterStart).padding(bottom = 26.dp)) {
             Big("${w.uv.roundToInt()}", 44)
             Sub(label)
         }

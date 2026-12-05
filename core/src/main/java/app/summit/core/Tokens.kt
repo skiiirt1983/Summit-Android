@@ -1,6 +1,10 @@
 package app.summit.core
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.dp
+
+/** True when cards are short (landscape): smaller numbers and titles, optional lines dropped. */
+val LocalCompact = compositionLocalOf { false }
 
 /** Shared sizes. Every module uses these so the whole app moves together when the style changes. */
 object Dim {

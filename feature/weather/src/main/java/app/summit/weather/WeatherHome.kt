@@ -2,7 +2,10 @@ package app.summit.weather
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -26,7 +29,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.res.Configuration
+import androidx.compose.ui.Alignment
 import app.summit.core.AuroraBackground
+import app.summit.core.Dim
+import app.summit.core.LocalCompact
 import app.summit.core.Ice
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
@@ -63,21 +69,35 @@ fun WeatherHome(place: Place = DefaultPlace) {
             )
         } else {
             val cols = if (landscape) 5 else 2
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            // Landscape: exactly two rows that fill the screen under a one-line header (no scrolling).
+            // Portrait: square cards in a scrolling column.
+            val headerH = 40.dp
+            androidx.compose.runtime.CompositionLocalProvider(LocalCompact provides landscape) {
+            val landscapeCardH = ((maxHeight - Dim.screenPad * 2 - headerH - Dim.gap) / 2).coerceAtLeast(120.dp)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(cols),
-                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-                contentPadding = PaddingValues(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(Dim.screenPad),
+                horizontalArrangement = Arrangement.spacedBy(Dim.gap),
+                verticalArrangement = Arrangement.spacedBy(Dim.gap),
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column(Modifier.padding(bottom = 6.dp)) {
-                        Text(w.place, color = Ice.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                        Text(describe(w.code), color = Ice.Pale, fontSize = 16.sp)
-                        if (error != null) Text("Offline - showing the last reading", color = Ice.Amber, fontSize = 12.sp)
+                    if (landscape) {
+                        Row(Modifier.height(headerH), verticalAlignment = Alignment.CenterVertically) {
+                            Text(w.place, color = Ice.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text("   ${describe(w.code)}", color = Ice.Pale, fontSize = 16.sp)
+                            if (error != null) Text("   Offline - last reading", color = Ice.Amber, fontSize = 12.sp)
+                        }
+                    } else {
+                        Column(Modifier.padding(bottom = 6.dp)) {
+                            Text(w.place, color = Ice.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                            Text(describe(w.code), color = Ice.Pale, fontSize = 16.sp)
+                            if (error != null) Text("Offline - showing the last reading", color = Ice.Amber, fontSize = 12.sp)
+                        }
                     }
                 }
-                val m = Modifier.aspectRatio(if (landscape) 0.95f else 1f)
+                val m = if (landscape) Modifier.height(landscapeCardH) else Modifier.aspectRatio(1f)
                 // keys make Compose remember each card's saved state while it is scrolled away
                 item(key = "sun") { SunCard(w, hz, m, 0) }
                 item(key = "date") { DateCard(hz, m, 1) }
@@ -89,6 +109,8 @@ fun WeatherHome(place: Place = DefaultPlace) {
                 item(key = "wind") { WindCard(w, hz, m, 7) }
                 item(key = "uv") { UvCard(w, hz, m, 8) }
                 item(key = "humidity") { HumidityCard(w, hz, m, 9) }
+            }
+            }
             }
         }
     }
