@@ -24,7 +24,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -151,11 +154,18 @@ fun GlassCard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(Dim.cardRadius)
-    val frost = remember { FrostPattern.random() } // every card gets its own cracks, new each launch
-    val enter = remember { Animatable(0f) }
+    // Saved per list item, so they survive the card scrolling off-screen and back:
+    // each card keeps its own cracks and plays its entrance only once.
+    val seed = rememberSaveable { System.nanoTime() }
+    val frost = remember(seed) { FrostPattern.random(Random(seed)) }
+    var entered by rememberSaveable { mutableStateOf(false) }
+    val enter = remember { Animatable(if (entered) 1f else 0f) }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(index * 55L)
-        enter.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+        if (!entered) {
+            kotlinx.coroutines.delay(index * 55L)
+            enter.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+            entered = true
+        }
     }
     Box(
         modifier

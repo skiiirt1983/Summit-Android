@@ -78,16 +78,17 @@ fun WeatherHome(place: Place = DefaultPlace) {
                     }
                 }
                 val m = Modifier.aspectRatio(if (landscape) 0.95f else 1f)
-                item { SunCard(w, hz, m, 0) }
-                item { DateCard(hz, m, 1) }
-                item { TemperatureCard(w, hz, m, 2) }
-                item { FeelsLikeCard(w, hz, m, 3) }
-                item { CloudCard(w, hz, m, 4) }
-                item { PrecipCard(w, hz, m, 5) }
-                item { VisibilityCard(w, hz, m, 6) }
-                item { WindCard(w, hz, m, 7) }
-                item { UvCard(w, hz, m, 8) }
-                item { HumidityCard(w, hz, m, 9) }
+                // keys make Compose remember each card's saved state while it is scrolled away
+                item(key = "sun") { SunCard(w, hz, m, 0) }
+                item(key = "date") { DateCard(hz, m, 1) }
+                item(key = "temp") { TemperatureCard(w, hz, m, 2) }
+                item(key = "feels") { FeelsLikeCard(w, hz, m, 3) }
+                item(key = "cloud") { CloudCard(w, hz, m, 4) }
+                item(key = "precip") { PrecipCard(w, hz, m, 5) }
+                item(key = "vis") { VisibilityCard(w, hz, m, 6) }
+                item(key = "wind") { WindCard(w, hz, m, 7) }
+                item(key = "uv") { UvCard(w, hz, m, 8) }
+                item(key = "humidity") { HumidityCard(w, hz, m, 9) }
             }
         }
     }
