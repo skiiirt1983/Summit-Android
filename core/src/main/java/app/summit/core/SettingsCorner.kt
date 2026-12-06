@@ -31,30 +31,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * The settings cog and the C/F button, top right, level with the page's title. Every page places its own copy in the same
- * spot, so they slide with the page. Portrait: cog with the button under it. Landscape: the button to its left.
- */
+/** The settings cog: fixed at the top right of the app, it does not move when the page scrolls or slides. */
 @Composable
 fun BoxScope.SettingsCorner(onOpenSettings: () -> Unit) {
     if (Chrome.hidden) return
-    val ctx = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val cog: @Composable () -> Unit = {
-        GlassButton(onOpenSettings, Modifier.size(44.dp), RoundedCornerShape(15.dp)) {
-            Image(painterResource(R.drawable.ic_settings_cog), "Settings", Modifier.size(30.dp))
-        }
-    }
-    val unit: @Composable () -> Unit = {
-        GlassButton({ Units.set(ctx, !Units.fahrenheit) }, Modifier.height(30.dp), RoundedCornerShape(15.dp)) {
-            Text(Units.symbol, color = Ice.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp))
-        }
-    }
     Box(
         Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(top = if (landscape) 9.dp else 20.dp, end = 16.dp),
     ) {
-        if (landscape) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { unit(); cog() }
-        else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) { cog(); unit() }
+        GlassButton(onOpenSettings, Modifier.size(44.dp), RoundedCornerShape(15.dp)) {
+            Image(painterResource(R.drawable.ic_settings_cog), "Settings", Modifier.size(30.dp))
+        }
+    }
+}
+
+/** The °C/°F button. Each page places its own, so it slides with its page. Portrait: under the cog. Landscape: left of it. */
+@Composable
+fun BoxScope.UnitPill() {
+    val ctx = LocalContext.current
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    Box(
+        Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(top = if (landscape) 16.dp else 70.dp, end = if (landscape) 68.dp else 16.dp),
+    ) {
+        GlassButton({ Units.set(ctx, !Units.fahrenheit) }, Modifier.height(30.dp), RoundedCornerShape(15.dp)) {
+            Text(Units.symbol, color = Ice.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp))
+        }
     }
 }

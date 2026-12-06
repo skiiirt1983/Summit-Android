@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.sp
 import app.summit.core.AuroraBackground
 import app.summit.core.Dim
 import app.summit.core.Ice
-import app.summit.core.SettingsCorner
+import app.summit.core.UnitPill
 import app.summit.core.RefreshBadge
 import app.summit.core.LocalCompact
 import app.summit.core.rememberAuroraState
@@ -146,6 +146,7 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
             }
         }
         RefreshBadge(pull)
+        UnitPill()
         if (searching) {
             PlaceSearchOverlay(
                 onPick = { p ->
