@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.summit.core.Ice
+import app.summit.core.SettingsCorner
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.border
 import app.summit.core.Units
@@ -85,6 +86,7 @@ private fun Summit() {
             else if (page == 2) app.summit.radar.RadarHome(active = pager.currentPage == 2, onOpenSettings = { screen = Screen.Settings })
             else WeatherHome(onMyLocation = location.request, onOpenSettings = { screen = Screen.Settings })
         }
+        SettingsCorner(onOpenSettings = { screen = Screen.Settings })
         Row(
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

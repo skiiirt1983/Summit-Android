@@ -94,6 +94,7 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
     var playing by remember { mutableStateOf(true) }
     var expanded by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = expanded) { expanded = false }
+    androidx.compose.runtime.DisposableEffect(expanded) { app.summit.core.Chrome.hide(expanded); onDispose { app.summit.core.Chrome.hide(false) } }
     val borders = remember { Borders.load(ctx) }
 
     LaunchedEffect(place.lat, place.lon, range, active) {
@@ -210,7 +211,6 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
                 }
             }
         }
-        SettingsCorner(onOpenSettings)
         if (expanded) {
             // Tap the map: it fills the window, like the opened graphs. Tap again (or Back) to return.
             Box(

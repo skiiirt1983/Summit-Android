@@ -32,6 +32,9 @@ object SharedPlace {
     /** Set when the phone's location was wanted but could not be had; shown as a tappable warning. */
     var problem by mutableStateOf<String?>(null)
 
+    /** True while the phone is being asked for its position (can take several seconds). */
+    var locating by mutableStateOf(false)
+
     private var ready = false
 
     fun init(ctx: Context) {
@@ -72,9 +75,11 @@ fun rememberLocationController(): LocationController {
 
     fun lookup(userAsked: Boolean) {
         scope.launch {
-            val p = myLocation(ctx)
+            SharedPlace.locating = true
+            val p = try { myLocation(ctx) } finally { SharedPlace.locating = false }
             if (p != null) {
                 SharedPlace.set(ctx, p, gps = true)
+                if (userAsked) Toast.makeText(ctx, "Using your location: ${p.name}", Toast.LENGTH_SHORT).show()
             } else {
                 if (userAsked || SharedPlace.following) {
                     SharedPlace.problem = "Can't find your location. Is location switched on?"

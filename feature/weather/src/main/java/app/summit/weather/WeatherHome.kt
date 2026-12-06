@@ -146,7 +146,6 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
             }
         }
         RefreshBadge(pull)
-        SettingsCorner(onOpenSettings)
         if (searching) {
             PlaceSearchOverlay(
                 onPick = { p ->

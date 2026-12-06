@@ -145,7 +145,7 @@ internal fun HeadsUpPanel(lines: List<HeadsLine>, resortName: String, progress: 
 
 @Composable
 internal fun Goggles(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    app.summit.core.GlassButton(onClick, modifier, RoundedCornerShape(18.dp)) {
+    app.summit.core.GlassButton(onClick, modifier, RoundedCornerShape(18.dp), plate = false) {
         Image(painterResource(R.drawable.ic_drawer_goggles), "Heads up", Modifier.padding(8.dp).size(GoggleW, GoggleW * (103f / 160f)))
     }
 }

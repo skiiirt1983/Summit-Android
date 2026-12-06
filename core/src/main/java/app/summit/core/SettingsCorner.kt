@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
  */
 @Composable
 fun BoxScope.SettingsCorner(onOpenSettings: () -> Unit) {
+    if (Chrome.hidden) return
     val ctx = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val cog: @Composable () -> Unit = {

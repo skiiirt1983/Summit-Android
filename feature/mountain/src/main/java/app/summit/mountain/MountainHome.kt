@@ -122,6 +122,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
     var headsOpen by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<GraphTile?>(null) }
     BackHandler(enabled = open != null) { open = null }
+    androidx.compose.runtime.DisposableEffect(open != null) { app.summit.core.Chrome.hide(open != null); onDispose { app.summit.core.Chrome.hide(false) } }
     val headsP by animateFloatAsState(if (headsOpen) 1f else 0f, tween(380, easing = FastOutSlowInEasing), label = "heads")
     BackHandler(enabled = headsOpen) { headsOpen = false }
     var data by remember { mutableStateOf<Mountain?>(null) }
@@ -193,9 +194,9 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
                                 modifier = Modifier.weight(1f, fill = false).clickable { searching = true })
                             val ctx2 = ctx
                             app.summit.core.GlassButton(
-                                { if (SharedPlace.following) SharedPlace.stopFollowing(ctx2) else onMyLocation() },
-                                Modifier.padding(start = 10.dp).size(36.dp), RoundedCornerShape(12.dp), lit = SharedPlace.following,
-                            ) { app.summit.core.GpsIcon(SharedPlace.following) }
+                                { if (SharedPlace.locating) Unit else if (SharedPlace.following) SharedPlace.stopFollowing(ctx2) else onMyLocation() },
+                                Modifier.padding(start = 10.dp).size(36.dp), RoundedCornerShape(12.dp), lit = SharedPlace.following || SharedPlace.locating,
+                            ) { app.summit.core.GpsIcon(SharedPlace.following, searching = SharedPlace.locating) }
                         }
                         val range = if (d.resort.lo != null && d.resort.hi != null) "${app.summit.core.Units.len(d.resort.lo!!.toDouble()).roundToInt()} to ${app.summit.core.Units.len(d.resort.hi!!.toDouble()).roundToInt()} ${app.summit.core.Units.lenUnit}  -  " else ""
                         Text(range + describe(d.bands[d.bands.size / 2].code), color = Ice.Pale, fontSize = 16.sp)
@@ -252,7 +253,6 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
             }
         }
         RefreshBadge(pull)
-        SettingsCorner(onOpenSettings)
         open?.let { o ->
             val t = allTiles.firstOrNull { it.title == o.title } ?: o
             Box(

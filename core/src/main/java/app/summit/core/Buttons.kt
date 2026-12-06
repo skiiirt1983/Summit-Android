@@ -1,5 +1,6 @@
 package app.summit.core
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -52,6 +53,7 @@ fun GlassButton(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(14.dp),
     lit: Boolean = false,
+    plate: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val src = remember { MutableInteractionSource() }
@@ -59,9 +61,9 @@ fun GlassButton(
     val scale by animateFloatAsState(if (pressed) 0.9f else 1f, label = "press")
     val up = if (pressed) 0xCC3A6A9C else if (lit) 0xB0235A80 else 0xAA1C3550
     Box(
-        modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-            .background(Brush.verticalGradient(listOf(Color(up), Color(0xCC061426))), shape)
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Ice.Pale.copy(alpha = 0.12f))), shape)
+        modifier.graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (!plate && pressed) 0.75f else 1f }
+            .then(if (plate) Modifier.background(Brush.verticalGradient(listOf(Color(up), Color(0xCC061426))), shape)
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Ice.Pale.copy(alpha = 0.12f))), shape) else Modifier)
             .clickable(interactionSource = src, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
         content = content,
@@ -70,12 +72,15 @@ fun GlassButton(
 
 /** A "my location" target. Lit (glowing ice blue) when the place comes from the phone's GPS, dim when it was typed in. */
 @Composable
-fun GpsIcon(on: Boolean, modifier: Modifier = Modifier) {
-    val col = if (on) Ice.Cyan else Ice.Pale.copy(alpha = 0.45f)
+fun GpsIcon(on: Boolean, modifier: Modifier = Modifier, searching: Boolean = false) {
+    val blink = androidx.compose.animation.core.rememberInfiniteTransition(label = "gps").animateFloat(
+        0.25f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(500), androidx.compose.animation.core.RepeatMode.Reverse), label = "b",
+    )
+    val col = (if (on || searching) Ice.Cyan else Ice.Pale.copy(alpha = 0.45f)).let { if (searching) it.copy(alpha = blink.value) else it }
     Canvas(modifier.size(24.dp)) {
         val c = center
         val r = size.minDimension * 0.30f
-        if (on) drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.55f), Color.Transparent), c, size.minDimension * 0.62f), size.minDimension * 0.62f, c)
+        if (on || searching) drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.55f), Color.Transparent), c, size.minDimension * 0.62f), size.minDimension * 0.62f, c)
         drawCircle(col, r, c, style = Stroke(2.dp.toPx()))
         drawCircle(col, r * 0.42f, c)
         val a = r + 1.dp.toPx()
@@ -143,8 +148,7 @@ fun BoxScope.RefreshBadge(state: PullRefresh) {
     Text(
         if (state.refreshing) "Refreshing..." else if (state.ready) "Release to refresh" else "Pull to refresh",
         color = Ice.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.align(if (bottom) Alignment.BottomCenter else Alignment.TopCenter)
-            .padding(top = 48.dp, bottom = 40.dp)
+        modifier = Modifier.align(Alignment.Center)
             .background(Color(0xE6061426), RoundedCornerShape(16.dp))
             .border(1.dp, Ice.Cyan.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 7.dp),

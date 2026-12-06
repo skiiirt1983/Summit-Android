@@ -347,8 +347,8 @@ fun WindCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
     GlassCard(hz, modifier, "Wind", index) {
         Canvas(Modifier.fillMaxSize()) {
             val swayDeg = (t1.value - 0.5f) * 1.4f + (t2.value - 0.5f) * 0.6f
-            val r = min(size.width, size.height) / 2 * 0.70f
-            val c = Offset(size.width * 0.38f, size.height * 0.62f)
+            val r = min(size.width, size.height) / 2 * 0.66f
+            val c = Offset(size.width * 0.5f, size.height * 0.5f)
             drawCircle(Ice.Pale.copy(alpha = 0.28f), r, c, style = Stroke(2f))
             for (i in 0 until 36) {
                 val a = i * 10f
