@@ -118,6 +118,8 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
     val place = SharedPlace.place
     val pinned = ResortStore.pinned
     val resort = remember(place, pinned, resorts) { pinned ?: ResortStore.nearest(resorts, place) }
+    // Lit only while the place follows the phone AND the resort shown is the one nearest to it (a resort picked by hand turns it off).
+    val gpsOn = SharedPlace.following && (pinned == null || pinned.name == ResortStore.nearest(resorts, place)?.name)
     var searching by remember { mutableStateOf(false) }
     var headsOpen by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<GraphTile?>(null) }
@@ -194,9 +196,13 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
                                 modifier = Modifier.weight(1f, fill = false).clickable { searching = true })
                             val ctx2 = ctx
                             app.summit.core.GlassButton(
-                                { if (SharedPlace.locating) Unit else if (SharedPlace.following) SharedPlace.stopFollowing(ctx2) else onMyLocation() },
-                                Modifier.padding(start = 10.dp).size(36.dp), RoundedCornerShape(12.dp), lit = SharedPlace.following || SharedPlace.locating,
-                            ) { app.summit.core.GpsIcon(SharedPlace.following, searching = SharedPlace.locating) }
+                                {
+                                    if (SharedPlace.locating) Unit
+                                    else if (gpsOn) SharedPlace.stopFollowing(ctx2)
+                                    else { ResortStore.followLocation(ctx2); onMyLocation() }
+                                },
+                                Modifier.padding(start = 10.dp).size(36.dp), RoundedCornerShape(12.dp), lit = gpsOn || SharedPlace.locating,
+                            ) { app.summit.core.GpsIcon(gpsOn, searching = SharedPlace.locating) }
                         }
                         val range = if (d.resort.lo != null && d.resort.hi != null) "${app.summit.core.Units.len(d.resort.lo!!.toDouble()).roundToInt()} to ${app.summit.core.Units.len(d.resort.hi!!.toDouble()).roundToInt()} ${app.summit.core.Units.lenUnit}  -  " else ""
                         Text(range + describe(d.bands[d.bands.size / 2].code), color = Ice.Pale, fontSize = 16.sp)

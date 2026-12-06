@@ -49,7 +49,9 @@ suspend fun myLocation(ctx: Context): Place? = withContext(Dispatchers.IO) {
 private fun placeName(ctx: Context, loc: Location): String = try {
     if (Geocoder.isPresent()) {
         val a = Geocoder(ctx).getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull()
-        a?.locality ?: a?.subAdminArea ?: a?.adminArea ?: "My location"
+        val n = a?.locality ?: a?.subAdminArea ?: a?.adminArea ?: "My location"
+        // The phone's geocoder reports the regional district here; Paul wants it called what it is.
+        if (n.contains("Kootenay Boundary", ignoreCase = true)) "Big White Ski Resort" else n
     } else "My location"
 } catch (e: Exception) {
     "My location"
