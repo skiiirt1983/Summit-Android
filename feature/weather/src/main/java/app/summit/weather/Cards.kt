@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -346,8 +347,8 @@ fun WindCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
     GlassCard(hz, modifier, "Wind", index) {
         Canvas(Modifier.fillMaxSize()) {
             val swayDeg = (t1.value - 0.5f) * 1.4f + (t2.value - 0.5f) * 0.6f
-            val r = min(size.width, size.height) / 2 * 0.84f
-            val c = Offset(size.width * 0.45f, size.height * 0.55f)
+            val r = min(size.width, size.height) / 2 * 0.70f
+            val c = Offset(size.width * 0.38f, size.height * 0.62f)
             drawCircle(Ice.Pale.copy(alpha = 0.28f), r, c, style = Stroke(2f))
             for (i in 0 until 36) {
                 val a = i * 10f
@@ -366,13 +367,13 @@ fun WindCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
             val sway = swayDeg * gustAmp
             rotate((w.windDir + 180f) % 360f + sway, c) {
                 val arrow = Path().apply {
-                    moveTo(c.x, c.y - r * 0.80f); lineTo(c.x + 20f, c.y - r * 0.30f); lineTo(c.x, c.y - r * 0.44f); lineTo(c.x - 20f, c.y - r * 0.30f); close()
+                    moveTo(c.x, c.y - r * 0.80f); lineTo(c.x + 30f, c.y - r * 0.22f); lineTo(c.x, c.y - r * 0.40f); lineTo(c.x - 30f, c.y - r * 0.22f); close()
                 }
                 drawPath(arrow, Ice.Cyan)
-                drawLine(Ice.Cyan.copy(alpha = 0.55f), Offset(c.x, c.y - r * 0.40f), Offset(c.x, c.y - r * 0.05f), 6f, cap = StrokeCap.Round)
+                drawLine(Ice.Cyan.copy(alpha = 0.55f), Offset(c.x, c.y - r * 0.36f), Offset(c.x, c.y), 13f, cap = StrokeCap.Round)
             }
         }
-        Column(Modifier.align(Alignment.TopEnd), horizontalAlignment = Alignment.End) {
+        Column(Modifier.align(Alignment.TopEnd).offset(y = (-30).dp), horizontalAlignment = Alignment.End) {
             Big("${app.summit.core.Units.speed(w.windKmh).roundToInt()}", 26)
             Sub("${app.summit.core.Units.speedUnit} ${compass(w.windDir)}", size = 10)
         }

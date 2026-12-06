@@ -129,18 +129,24 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
     val hz = rememberAuroraState()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    // Developer: step through every time of day and weather, a few seconds each.
+    // Developer: run every test look one after the other, 3.5 s each: every sky, the snow strengths, the six mountain shapes.
     LaunchedEffect(DevOptions.cycling) {
         if (!DevOptions.cycling) return@LaunchedEffect
         val lights = listOf("dawn", "day", "dusk", "night")
         val skies = listOf("clear", "cloudy", "overcast", "fog", "snow", "rain")
-        var i = 0
-        while (true) {
-            DevOptions.light = lights[(i / skies.size) % lights.size]
-            DevOptions.weather = skies[i % skies.size]
-            delay(3_000L)
-            i++
+        // each step: light, weather, snow strength (-1 auto), mountain shape (-1 auto)
+        val steps = ArrayList<List<Any>>()
+        for (l in lights) for (w in skies) steps += listOf(l, w, -1, -1)
+        for (f in 0..2) steps += listOf("day", "snow", f, -1)
+        for (k in 0..5) steps += listOf("day", "clear", -1, k)
+        for (st in steps) {
+            DevOptions.light = st[0] as String
+            DevOptions.weather = st[1] as String
+            DevOptions.fall = st[2] as Int
+            DevOptions.kind = st[3] as Int
+            delay(3_500L)
         }
+        DevOptions.reset()
     }
 
     var tick by remember { mutableStateOf(0) }
@@ -350,8 +356,10 @@ private fun HeroMountain(d: Mountain, animate: Boolean, headsP: Float, onToggle:
         val code = when (DevOptions.weather) { "clear" -> 0; "cloudy" -> 2; "overcast" -> 3; "fog" -> 45; "snow" -> 73; "rain" -> 63; else -> d.bands[d.bands.size / 2].code }
         val fall = if (DevOptions.fall >= 0) DevOptions.fall else d.fall
         MountainArt(shape, code, light, fall, animate)
-        if (DevOptions.light != "auto" || DevOptions.weather != "auto") {
-            Text("${DevOptions.light} - ${DevOptions.weather}", color = Ice.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        if (DevOptions.light != "auto" || DevOptions.weather != "auto" || DevOptions.fall >= 0 || DevOptions.kind >= 0) {
+            val extra = (if (DevOptions.fall >= 0) " - snow ${listOf("light", "steady", "heavy")[DevOptions.fall.coerceIn(0, 2)]}" else "") +
+                (if (DevOptions.kind >= 0) " - shape ${DevOptions.kind + 1}" else "")
+            Text("${DevOptions.light} - ${DevOptions.weather}$extra", color = Ice.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).background(Color(0x99061426), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
         }
 

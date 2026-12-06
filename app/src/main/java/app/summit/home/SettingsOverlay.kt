@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -79,7 +80,9 @@ fun SettingsOverlay(
                 Text(it, color = Ice.Amber, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp))
             }
             UnitsBlock()
-            DeveloperBlock()
+            var devOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            ToggleRow("Developer tools", "For testing. Hidden unless switched on.", devOpen) { devOpen = it }
+            if (devOpen) DeveloperBlock()
             Text(
                 "Weather: Open-Meteo.com (CC BY 4.0). Ski areas: OpenSkiMap / OpenStreetMap contributors (ODbL).",
                 color = Ice.Pale.copy(alpha = 0.6f), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -193,6 +196,9 @@ private fun DeveloperBlock() {
             Text("DEVELOPER", color = Ice.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
             Text("For testing. Forgotten when the app restarts.", color = Ice.Pale, fontSize = 13.sp)
         }
+        SettingsRow(if (DevOptions.cycling) "Stop the test run" else "Run all tests", "Every sky, the three snow strengths and all six mountain shapes, 3.5 seconds each. Go to the Mountain page to watch.", {
+            if (DevOptions.cycling) DevOptions.reset() else DevOptions.cycling = true
+        }, accent = true)
         Text("Time of day", color = Ice.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp))
         Chips(listOf("auto", "dawn", "day", "dusk", "night"), DevOptions.light) { DevOptions.light = it }
         Text("Weather", color = Ice.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp))
@@ -203,10 +209,6 @@ private fun DeveloperBlock() {
         Text("Mountain shape", color = Ice.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp))
         val kinds = listOf("auto", "1", "2", "3", "4", "5", "6")
         Chips(kinds, kinds[DevOptions.kind + 1]) { DevOptions.kind = kinds.indexOf(it) - 1 }
-        SettingsRow(if (DevOptions.cycling) "Stop cycling" else "Cycle through every sky", "Dawn, day, dusk and night, each in clear, cloud, overcast, fog, snow and rain: 3 seconds each. Go back to the Mountain page to watch.", {
-            DevOptions.cycling = !DevOptions.cycling
-            if (!DevOptions.cycling) { DevOptions.light = "auto"; DevOptions.weather = "auto" }
-        }, accent = true)
         SettingsRow("Simulate: location not found", "Shows the amber warning on the Mountain page", {
             SharedPlace.problem = "Can't find your location. Is location switched on?"
         })
