@@ -94,6 +94,7 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
     var idx by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(true) }
     var expanded by remember { mutableStateOf(false) }
+    val pageScroll = rememberScrollState()
     androidx.activity.compose.BackHandler(enabled = expanded) { expanded = false }
     androidx.compose.runtime.DisposableEffect(expanded) { app.summit.core.Chrome.hide(expanded); onDispose { app.summit.core.Chrome.hide(false) } }
     val borders = remember { Borders.load(ctx) }
@@ -206,14 +207,14 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
                     }
                 }
             } else {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dim.screenPad)) {
+                Column(Modifier.fillMaxSize().verticalScroll(pageScroll).padding(horizontal = Dim.screenPad)) {
                     title(Modifier.height(headerH))
                     map(); Box(Modifier.height(Dim.gap)); controls(Modifier.fillMaxWidth()); Box(Modifier.height(Dim.screenPad + 24.dp))
                 }
             }
         }
         SettingsCorner(onOpenSettings)
-        UnitPill()
+        UnitPill { pageScroll.value }
         if (expanded) {
             // Tap the map: it fills the window, like the opened graphs. Tap again (or Back) to return.
             Box(

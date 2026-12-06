@@ -69,6 +69,7 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
     var error by remember { mutableStateOf<String?>(null) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+    val scroll = rememberScrollState()
     var tick by remember { mutableStateOf(0) }
     val pull = app.summit.core.rememberPullRefresh { tick++ }
     LaunchedEffect(place, tick) {
@@ -110,7 +111,7 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
                 )
                 CompositionLocalProvider(LocalCompact provides landscape) {
                     Column(
-                        Modifier.fillMaxSize().nestedScroll(pull.connection).verticalScroll(rememberScrollState())
+                        Modifier.fillMaxSize().nestedScroll(pull.connection).verticalScroll(scroll)
                             .padding(start = Dim.screenPad, end = Dim.screenPad, bottom = Dim.screenPad),
                     ) {
                         if (landscape) {
@@ -148,7 +149,7 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
         }
         RefreshBadge(pull)
         SettingsCorner(onOpenSettings)
-        UnitPill()
+        UnitPill { scroll.value }
         if (searching) {
             PlaceSearchOverlay(
                 onPick = { p ->

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -46,13 +47,14 @@ fun BoxScope.SettingsCorner(onOpenSettings: () -> Unit) {
     }
 }
 
-/** The °C/°F button. Each page places its own, so it slides with its page. Portrait: under the cog. Landscape: left of it. */
+/** The °C/°F button. Each page places its own, so it slides with its page and scrolls away with the page content ([scrollPx]). Portrait: under the cog. Landscape: left of it. */
 @Composable
-fun BoxScope.UnitPill() {
+fun BoxScope.UnitPill(scrollPx: () -> Int = { 0 }) {
     val ctx = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Box(
         Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing)
+            .offset { androidx.compose.ui.unit.IntOffset(0, -scrollPx()) }
             .padding(top = if (landscape) 16.dp else 70.dp, end = if (landscape) 68.dp else 16.dp),
     ) {
         GlassButton({ Units.set(ctx, !Units.fahrenheit) }, Modifier.height(30.dp), RoundedCornerShape(15.dp)) {

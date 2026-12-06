@@ -153,6 +153,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
         DevOptions.reset()
     }
 
+    val scroll = rememberScrollState()
     var tick by remember { mutableStateOf(0) }
     val pull = app.summit.core.rememberPullRefresh { tick++ }
     LaunchedEffect(resort, DevOptions.reloadTick, tick) {
@@ -188,7 +189,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
                 val top = d.bands.first()
                 val tiles = remember(d, app.summit.core.Units.key) { buildTiles(d) }
                 Column(
-                    Modifier.fillMaxSize().nestedScroll(pull.connection).verticalScroll(rememberScrollState())
+                    Modifier.fillMaxSize().nestedScroll(pull.connection).verticalScroll(scroll)
                         .padding(start = Dim.screenPad, end = Dim.screenPad, bottom = Dim.screenPad),
                 ) {
                     Column(Modifier.height(headerH).padding(end = 64.dp), verticalArrangement = Arrangement.Center) {
@@ -261,7 +262,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
         }
         RefreshBadge(pull)
         SettingsCorner(onOpenSettings)
-        UnitPill()
+        UnitPill { scroll.value }
         open?.let { o ->
             val t = allTiles.firstOrNull { it.title == o.title } ?: o
             Box(
