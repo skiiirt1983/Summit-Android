@@ -71,6 +71,7 @@ import app.summit.core.Dim
 import app.summit.core.GlassCard
 import app.summit.core.Ice
 import app.summit.core.UnitPill
+import app.summit.core.SettingsCorner
 import app.summit.core.RefreshBadge
 import app.summit.core.AuroraState
 import app.summit.core.rememberAuroraState
@@ -259,6 +260,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
             }
         }
         RefreshBadge(pull)
+        SettingsCorner(onOpenSettings)
         UnitPill()
         open?.let { o ->
             val t = allTiles.firstOrNull { it.title == o.title } ?: o

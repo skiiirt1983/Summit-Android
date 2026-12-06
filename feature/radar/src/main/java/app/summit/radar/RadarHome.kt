@@ -53,6 +53,7 @@ import app.summit.core.Dim
 import app.summit.core.GlassCard
 import app.summit.core.Ice
 import app.summit.core.UnitPill
+import app.summit.core.SettingsCorner
 import app.summit.core.Units
 import app.summit.core.rememberAuroraState
 import app.summit.weather.SharedPlace
@@ -211,6 +212,7 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
                 }
             }
         }
+        SettingsCorner(onOpenSettings)
         UnitPill()
         if (expanded) {
             // Tap the map: it fills the window, like the opened graphs. Tap again (or Back) to return.
