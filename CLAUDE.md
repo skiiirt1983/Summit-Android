@@ -5,7 +5,7 @@ Read this first. It is the handoff for any new session. Last updated 2026-12-05 
 ## What this is
 **Summit** is a free, open-source, standalone Android app (package `app.summit.home`, repo `C:\dev\summit-android`, version 0.1.0, minSdk 26, targetSdk 35). It is a modular, very visual home/weather app for Paul (user), who skis in BC/Alberta. It replaces a costly ESP32 hardware project (`C:\dev\project-summit`, a different repo with its own huge CLAUDE.md about flashing a board: **none of its flash/way-back/test-limit rules apply here**, this is a phone app and nothing is flashed).
 
-- Feature order Paul set: **Mountain (ski report) -> Radar -> Weather -> Calendar -> Alarms.** Mountain, Weather and Radar exist. Calendar and Alarms are not started.
+- Feature order Paul set was Mountain -> Radar -> Weather -> Calendar -> Alarms. Mountain, Weather and Radar exist; **Calendar and Alarms were dropped on 2026-12-05** (the phone already has them).
 - Look: **"Frosted Glacier"**: frosted glass cards over a dark aurora background, ice-blue accents, rounded 26dp cards, chamfered glass edge, grain and per-card random "cracks". Paul wants it to look stunning ("WOW"), dark, rounded, high-tech.
 - Paul's product taste: **"I love the data already, just want everything. Too much is good."** More graphs/tiles are welcome, but keep the screen tidy and evenly paired (rows of equal tiles, no orphan tile). Keep a map or picture for the thing it shows ("keep the radar screen for radar things": status text lives under the controls, not on the map).
 - Test devices: Paul's **S22 Ultra, serial `R5CT4466SSR`** (dev mode, USB) and the emulator. Paul tests the build himself during the day and reports back in the evening.
@@ -146,7 +146,7 @@ $adb="$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"; $ph="R5CT4466SSR"
 
 ## Open items / ideas (nothing here is started unless stated)
 - **Paul is testing everything on 2026-12-05 and will report in the evening.** Start the next session by asking how it went and what he found.
-- Next features in Paul's order: **Calendar, then Alarms** (he had not chosen details). Ask for the design first (what to show, where events come from). Alarms on Android means `AlarmManager`/exact-alarm permission and notifications: plan permissions early.
+- **Calendar and Alarms are dropped** (Paul, 2026-12-05: the phone already has both). The app is Mountain, Weather and Radar. Ask Paul what, if anything, comes next.
 - Radar polish ideas (not requested): rain-intensity legend, tap to read rain/snow type or rate, animation smoothness check, caching pictures between visits, a Radar module on/off.
 - Mountain polish noted but not done: dawn/dusk/rain/fog looks and snow effects not re-checked after the last changes; landscape opened-graph view not rechecked; snow-by-hour bars not seen with real snow in the forecast; long resort names next to the cog/C-F pill not checked on small screens.
 - Before any release: remove the Developer block (and `DevOptions`), add a proper About/credits screen, check attribution wording, consider moving the Radar credits there, add a real app icon check (`design/` has the icon sources), decide on a Play Store / F-Droid path (Paul wants it free and open source; no licence file chosen yet).
