@@ -1,6 +1,6 @@
 # CLAUDE.md - Summit (Android)
 
-Read this first. It is the handoff for any new session. Last updated 2026-12-05 (end of the first long session), last commit `719c350`.
+Read this first. It is the handoff for any new session. Last updated 2026-12-05 (end of the second session: Paul's Dec-5 change list done), last commit `c132bbd` plus the CLAUDE.md update after it.
 
 ## What this is
 **Summit** is a free, open-source, standalone Android app (package `app.summit.home`, repo `C:\dev\summit-android`, version 0.1.0, minSdk 26, targetSdk 35). It is a modular, very visual home/weather app for Paul (user), who skis in BC/Alberta. It replaces a costly ESP32 hardware project (`C:\dev\project-summit`, a different repo with its own huge CLAUDE.md about flashing a board: **none of its flash/way-back/test-limit rules apply here**, this is a phone app and nothing is flashed).
@@ -24,7 +24,7 @@ Kotlin 2.5, AGP 9.5.3, Compose BOM 2026.12.00, Material3 (only `Text` really), a
 | Module | Files | What |
 |---|---|---|
 | `:app` | `MainActivity.kt`, `SettingsOverlay.kt` | Pager (3 pages), page dots, Settings/Place/Resort overlays, location permission wiring |
-| `:core` | `Glass.kt`, `Tokens.kt`, `Units.kt`, `SettingsCorner.kt`, `DevOptions.kt`, drawables `ic_settings_cog` | `AuroraBackground`/`rememberAuroraState`, `GlassCard`, `Dim` tokens, `Ice` colours, units, the cog + C/F corner |
+| `:core` | `Glass.kt`, `Tokens.kt`, `Units.kt`, `SettingsCorner.kt`, `Buttons.kt`, `Chrome.kt`, `DevOptions.kt`, drawables `ic_settings_cog` | `AuroraBackground`/`rememberAuroraState`, `GlassCard`, `Dim` tokens, `Ice` colours, units, the cog and C/F pill, `GlassButton`/`GpsIcon`/pull-to-refresh, `Chrome` (hides the cog under full-screen overlays) |
 | `:feature:weather` | `WeatherHome.kt`, `Cards.kt`, `WeatherData.kt`, `PlaceSearch.kt`, `SharedPlace.kt`, `MyLocation.kt` | Weather tiles page, Open-Meteo parsing, place search, the shared current place, phone location |
 | `:feature:mountain` | `MountainHome.kt`, `MountainData.kt`, `MountainGraphs.kt`, `MountainArt.kt`, `HeadsUp.kt`, `ResortSearch.kt` | Ski report page |
 | `:feature:radar` | `RadarHome.kt`, `RadarData.kt`, `Borders.kt`, assets `borders_international.txt`, `borders_provincial.txt` | Radar page |
@@ -42,18 +42,22 @@ Rules of thumb:
 - Radar gets `active = pager.currentPage == 2`: **it downloads nothing until it is the page on screen.**
 - `Units.init(ctx)` is called in `Summit()`.
 
-## The settings cog and C/F button (`core/SettingsCorner.kt`)
-- `BoxScope.SettingsCorner(onOpenSettings)` is placed **inside each page's root Box** (Mountain, Weather, Radar), so it slides with its page when swiping (Paul asked for this; a fixed overlay looked wrong).
-- Top right, level with the page title. Portrait: cog above the C/F pill. Landscape: pill left of the cog. Cog is a full-colour PNG (not tinted), 32dp, `design/settings-cog-full.png` is the master.
-- **The C/F pill is the "main" unit setting**: tapping it sets *every* unit metric (C) or imperial (F) at once (`Units.set`). It shows the temperature state.
+## The settings cog and C/F pill (`core/SettingsCorner.kt`) - Paul confirmed this exact behaviour ("perfection"), do not change it
+- Each page (Mountain, Weather, Radar) places its own copies in its root Box, so both **slide sideways with the page**: `SettingsCorner(onOpenSettings) { scrollState.value }` (the cog) and `UnitPill { scrollState.value }` (C/F).
+- **The cog scrolls away with the page content** (offset by the page's scroll position). **The C/F pill stays pinned over the top** while scrolling, so units can be changed mid-screen.
+- Portrait: cog top right, pill under it. Landscape: pill left of the cog; **once the page has scrolled ~37 dp (the cog has moved up past the pill's row) the pill slides (220 ms) into the far-right corner, and slides back left when scrolling up brings the cog back**.
+- Both are `GlassButton`s (frosted rounded plate, lit top edge, shrink on touch). The cog image is a full-colour PNG (`design/settings-cog-full.png` is the master).
+- `Chrome.hide(true)` hides the cog while an opened graph (Mountain) or the full-window radar is up.
+- **The C/F pill is the "main" unit setting**: it sets *every* unit metric (C) or imperial (F) at once (`Units.set`).
+- History: Paul flipped this several times in the session (fixed overlay in MainActivity, cog pinned, etc.). The final answer is above; the MainActivity does NOT draw a cog.
 
 ## Settings screen (`app/SettingsOverlay.kt`) - the "menus"
-Opened by the cog. Blocks, top to bottom:
-1. **Location** - shows the current place and "follows your phone" when applicable. Rows: *Use my location* (accent), *Search for a place*.
-2. **Ski area** - "Nearest to your location" or the pinned resort "chosen by you". Rows: *Choose a ski area* (Mountain page only), and *Follow my location again* when a resort is pinned.
+Opened by the cog. Blocks, top to bottom (rows use `ToggleRow` with an on/off switch, or `SettingsRow`):
+1. **Weather location** - shows the current place. Switch *Use my phone's GPS* (on = follows the phone; off = `SharedPlace.stopFollowing`, back to the last hand-picked place), row *Search for a place*.
+2. **Mountain page resort** - shows the pinned resort or "Nearest to the weather location". Switch *Nearest resort* (on = `onFollowLocation`; off = opens the resort chooser), row *Choose a ski resort*.
 3. Amber location-problem text (from `SharedPlace.problem`) when location failed.
-4. **Units** (`UnitsBlock`): two rows with two pills each: **Temperature** (°C / °F) and **Distance** (km / mi). The Distance row sets distance, visibility, wind, snow, rain, heights and pressure all together (km, m, cm, mm, kPa / mi, ft, in, inHg). Note under the title explains it.
-5. **Developer** (orange, "For testing. Forgotten when the app restarts."): Time of day (auto/dawn/day/dusk/night), Weather (auto/clear/cloudy/overcast/fog/snow/rain), Snow strength (auto/light/steady/heavy), Mountain shape (auto/1-6), *Cycle through every sky*, *Simulate: location not found*, *Clear the location warning*, *Reload the weather now*, *Reset test switches*. **Remove the Developer block before any release.**
+4. **Units** (`UnitsBlock`): Temperature (°C/°F) and Distance (km/mi) pill rows. Distance sets distance, visibility, wind, snow, rain, heights and pressure together.
+5. **Developer tools** switch (off by default, hidden): when on shows the Developer block: **Run all tests** (steps through every time-of-day x weather sky, the three snow strengths, and the six mountain shapes, 3.5 s each, then resets; go to the Mountain page to watch; an amber label on the mountain says what is showing), Time of day, Weather, Snow strength and Mountain shape chips, *Simulate: location not found*, *Clear the location warning*, *Reload the weather now*, *Reset test switches*. **Remove the Developer block (and `DevOptions`) before any release.**
 6. Credits line: "Weather: Open-Meteo.com (CC BY 4.0). Ski areas: OpenSkiMap / OpenStreetMap contributors (ODbL)." (Radar's own credits are at the bottom of the Radar page.)
 
 ## Units (`core/Units.kt`) - read before touching any number with a unit
@@ -130,22 +134,28 @@ $adb="$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"; $ph="R5CT4466SSR"
 ## Decisions already made (do not re-litigate)
 - Heads Up is a panel only inside the mountain tile; goggles stay put; no blur.
 - Sun/moon top left; moon is a true crescent.
-- Settings = a cog top right (not the old bottom pill). Cog sits inside each page and slides with it.
+- Settings = a cog top right (not the old bottom pill). Cog and C/F sit inside each page and slide with it; cog scrolls with content, C/F stays pinned (see the cog section).
+- Calendar and Alarms are dropped (the phone has them).
+- Goggles have no visible button plate (press effect only).
 - Weather is the default start page; Mountain left, Radar right.
 - Units: two switches in Settings (temperature, distance) + the C/F pill for both + per-graph toggles for single measurements (saved).
 - Pressure number tile removed; the pressure graph stays.
 - Radar: terrain and rings are separate switches; borders always on; status text not on the map.
 
-## Session 2 changes (2026-12-05 evening, from Paul's Dec-5-Changes list) - newer than the text above where they differ
-- **Cog / C-F:** `SettingsCorner(onOpenSettings, scrollPx)` (cog) scrolls away with the page content; `UnitPill()` (C/F) is pinned over the top. Both are placed per page (slide sideways with the page). Paul confirmed this exact behaviour after several flips: do not change it. `Chrome.hide()` hides the cog while an opened graph / full radar is up.
-- **Buttons:** `core/Buttons.kt`: `GlassButton` (glass plate, snap-shrink on touch then spring back; `plate=false` for the goggles, no visible plate), `GpsIcon`, `PullRefresh` + `RefreshBadge` (pull past either end of Weather/Mountain, pill in the screen centre).
-- **Mountain header:** GPS icon next to the resort name: lit only when following the phone AND the shown resort is the nearest; blinks while locating (`SharedPlace.locating`). `SharedPlace.stopFollowing` returns to the last hand-picked place (`PlaceStore.loadManual`). A geocoder result containing "Kootenay Boundary" is renamed "Big White Ski Resort" (`MyLocation.kt`).
-- **Settings:** sections "Weather location" and "Mountain page resort" with on/off switch rows; Developer tools hidden behind a switch; "Run all tests" cycles skies, snow strengths and mountain shapes at 3.5 s each.
-- **Weather page:** wind tile has number top right, smaller centred dial, thick arrow that sways with gustiness (`gustKmh` from `wind_gusts_10m`); date tile bar removed. Mountain stat tiles centred; Heads Up panel scrolls.
-- **adb in Git Bash:** set `MSYS_NO_PATHCONV=1` or `/sdcard` paths get mangled.
+## Session 2 changes (2026-12-05 evening, from Paul's `C:\dev\paul\Dec-5-Changes.txt`)
+All built, installed on the S22, committed. Where this differs from older text above, this wins.
+- **Weather page:** Wind tile: speed number top right level with the "WIND" title (unit and compass under it), small centred dial, thick arrow. The arrow sways: amplitude from gust vs current speed (`gustKmh` from `wind_gusts_10m`; gust close to speed = big +-20 deg swings, big gap = nearly still, in between = medium, scaled by overall strength). Date tile: the right-hand bar is gone.
+- **Mountain page:** stat tiles are centred (value and note). Heads Up panel scrolls (Sunset was cut off in landscape). Header: resort name plus a GPS button (see below).
+- **GPS button** (`GlassButton` + `GpsIcon` next to the resort name): lit only while `SharedPlace.following` AND the shown resort is the nearest to the place (a resort pinned by hand turns it off); blinks while the phone is being asked (`SharedPlace.locating`, the lookup can take several seconds); a toast "Using your location: X" on success. Tapping when off clears any pinned resort and polls the GPS; tapping when lit calls `SharedPlace.stopFollowing` (back to the last hand-picked place, `PlaceStore.loadManual`, saved as `manual_*` prefs).
+- **Kootenay Boundary:** a geocoder name containing "Kootenay Boundary" is shown as "Big White Ski Resort" (`MyLocation.kt` `placeName`). Name only; the coordinates stay the real GPS ones.
+- **Pull to refresh** (Weather and Mountain): pulling past the top or bottom of the scroll (also in landscape where nothing scrolls) shows a centred pill "Pull to refresh / Release to refresh / Refreshing..." and reloads. `PullRefresh`, `rememberPullRefresh`, `RefreshBadge` in `core/Buttons.kt`; a nested-scroll connection on the scrolling column.
+- **Buttons feel like buttons:** `GlassButton` (`core/Buttons.kt`): frosted plate with lit top edge; shrinks to 0.82 the instant it is touched, holds ~90 ms even on a quick tap, then springs back with a bounce. `plate = false` (goggles) = no visible plate, same press motion. Used for the cog, C/F pill, goggles, GPS button.
+- **Settings polish:** see the Settings section above (switch rows, renamed sections, Developer hidden, Run all tests).
+- **Not tested on the phone:** pull to refresh, Run all tests, Heads Up scrolling in landscape, the GPS button's blinking and its hand-picked-resort off state, the wind-arrow sway in motion, the cog/pill on Radar, the pill slide when scrolling back up in landscape.
+- **adb in Git Bash:** set `MSYS_NO_PATHCONV=1` or `/sdcard` paths get mangled. Toasts do not show in screenshots reliably.
 
 ## Open items / ideas (nothing here is started unless stated)
-- **Paul is testing everything on 2026-12-05 and will report in the evening.** Start the next session by asking how it went and what he found.
+- Start the next session by asking Paul how the Dec-5 changes feel after a day of use, especially the not-yet-tested items listed in Session 2.
 - **Calendar and Alarms are dropped** (Paul, 2026-12-05: the phone already has both). The app is Mountain, Weather and Radar. Ask Paul what, if anything, comes next.
 - Radar polish ideas (not requested): rain-intensity legend, tap to read rain/snow type or rate, animation smoothness check, caching pictures between visits, a Radar module on/off.
 - Mountain polish noted but not done: dawn/dusk/rain/fog looks and snow effects not re-checked after the last changes; landscape opened-graph view not rechecked; snow-by-hour bars not seen with real snow in the forecast; long resort names next to the cog/C-F pill not checked on small screens.
