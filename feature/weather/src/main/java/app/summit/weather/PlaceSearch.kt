@@ -106,6 +106,18 @@ object PlaceStore {
             .putLong("place_lon", place.lon.toRawBits())
             .putBoolean("place_gps", gps)
             .apply()
+        if (!gps) ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString("manual_name", place.name)
+            .putLong("manual_lat", place.lat.toRawBits())
+            .putLong("manual_lon", place.lon.toRawBits())
+            .apply()
+    }
+
+    /** The last place the user typed in or picked by hand (kept while the phone's GPS is in use). */
+    fun loadManual(ctx: Context): Place? {
+        val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val name = p.getString("manual_name", null) ?: return null
+        return Place(name, Double.fromBits(p.getLong("manual_lat", 0)), Double.fromBits(p.getLong("manual_lon", 0)))
     }
 
     fun followsPhone(ctx: Context) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("place_gps", false)

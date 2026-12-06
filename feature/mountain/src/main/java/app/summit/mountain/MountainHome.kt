@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.size
 import android.os.Build
 import androidx.compose.ui.graphics.BlurEffect
@@ -70,6 +71,7 @@ import app.summit.core.Dim
 import app.summit.core.GlassCard
 import app.summit.core.Ice
 import app.summit.core.SettingsCorner
+import app.summit.core.RefreshBadge
 import app.summit.core.AuroraState
 import app.summit.core.rememberAuroraState
 import app.summit.weather.Place
@@ -100,7 +102,7 @@ private fun Big(text: String, size: Int = 40) =
     Text(text, color = Ice.White, fontSize = size.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
 
 @Composable
-private fun Sub(text: String) = Text(text, color = Ice.Pale, fontSize = 13.sp, maxLines = 2)
+private fun Sub(text: String) = Text(text, color = Ice.Pale, fontSize = 13.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
 
 /**
  * The Mountain page: a painted mountain with live readings at base, middle and summit, then
@@ -108,7 +110,7 @@ private fun Sub(text: String) = Text(text, color = Ice.Pale, fontSize = 13.sp, m
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MountainHome(onOpenSettings: () -> Unit = {}) {
+fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) {
     val ctx = LocalContext.current
     val resorts = remember { allResorts(ctx) }
     SharedPlace.init(ctx)
@@ -141,7 +143,9 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
         }
     }
 
-    LaunchedEffect(resort, DevOptions.reloadTick) {
+    var tick by remember { mutableStateOf(0) }
+    val pull = app.summit.core.rememberPullRefresh { tick++ }
+    LaunchedEffect(resort, DevOptions.reloadTick, tick) {
         val r = resort ?: return@LaunchedEffect
         while (true) {
             try {
@@ -174,11 +178,19 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                 val top = d.bands.first()
                 val tiles = remember(d, app.summit.core.Units.key) { buildTiles(d) }
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    Modifier.fillMaxSize().nestedScroll(pull.connection).verticalScroll(rememberScrollState())
                         .padding(start = Dim.screenPad, end = Dim.screenPad, bottom = Dim.screenPad),
                 ) {
-                    Column(Modifier.height(headerH).clickable { searching = true }, verticalArrangement = Arrangement.Center) {
-                        Text(d.resort.name, color = Ice.White, fontSize = if (landscape) 26.sp else 30.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Column(Modifier.height(headerH).padding(end = 64.dp), verticalArrangement = Arrangement.Center) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(d.resort.name, color = Ice.White, fontSize = if (landscape) 26.sp else 30.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                                modifier = Modifier.weight(1f, fill = false).clickable { searching = true })
+                            val ctx2 = ctx
+                            app.summit.core.GlassButton(
+                                { if (SharedPlace.following) SharedPlace.stopFollowing(ctx2) else onMyLocation() },
+                                Modifier.padding(start = 10.dp).size(36.dp), RoundedCornerShape(12.dp), lit = SharedPlace.following,
+                            ) { app.summit.core.GpsIcon(SharedPlace.following) }
+                        }
                         val range = if (d.resort.lo != null && d.resort.hi != null) "${app.summit.core.Units.len(d.resort.lo!!.toDouble()).roundToInt()} to ${app.summit.core.Units.len(d.resort.hi!!.toDouble()).roundToInt()} ${app.summit.core.Units.lenUnit}  -  " else ""
                         Text(range + describe(d.bands[d.bands.size / 2].code), color = Ice.Pale, fontSize = 16.sp)
                         if (error != null) Text("Offline - showing the last reading", color = Ice.Amber, fontSize = 12.sp)
@@ -233,6 +245,7 @@ fun MountainHome(onOpenSettings: () -> Unit = {}) {
                 }
             }
         }
+        RefreshBadge(pull)
         SettingsCorner(onOpenSettings)
         open?.let { o ->
             val t = allTiles.firstOrNull { it.title == o.title } ?: o
@@ -305,7 +318,7 @@ private fun dayName(date: String) =
 
 @Composable
 private fun Stat(value: String, unit: String, note: String) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.Bottom) {
             Big(value)
             if (unit.isNotEmpty()) Text(unit, color = Ice.Pale, fontSize = 16.sp, modifier = Modifier.padding(start = 3.dp, bottom = 6.dp))
@@ -367,7 +380,7 @@ private fun HeroMountain(d: Mountain, animate: Boolean, headsP: Float, onToggle:
         }
         // The Heads Up slides out of the tile's right edge over the mountain; only this tile changes, not the page.
         if (headsP > 0.01f) HeadsUpPanel(remember(d, app.summit.core.Units.key) { d.heads() }, d.resort.name, headsP, onClose = onToggle)
-        Goggles(Modifier.align(Alignment.TopEnd).padding(top = GoggleTop, end = GoggleEnd), onToggle)
+        Goggles(Modifier.align(Alignment.TopEnd).padding(top = GoggleTop - 8.dp, end = GoggleEnd - 8.dp), onToggle)
     }
 }
 

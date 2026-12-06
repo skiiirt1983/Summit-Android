@@ -81,7 +81,7 @@ private fun Summit() {
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
-            if (page == 0) MountainHome(onOpenSettings = { screen = Screen.Settings })
+            if (page == 0) MountainHome(onMyLocation = location.request, onOpenSettings = { screen = Screen.Settings })
             else if (page == 2) app.summit.radar.RadarHome(active = pager.currentPage == 2, onOpenSettings = { screen = Screen.Settings })
             else WeatherHome(onMyLocation = location.request, onOpenSettings = { screen = Screen.Settings })
         }

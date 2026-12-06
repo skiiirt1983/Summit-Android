@@ -41,6 +41,11 @@ object SharedPlace {
         following = PlaceStore.followsPhone(ctx)
     }
 
+    /** Turn GPS following off: go back to the place the user set by hand (or keep this one if there is none). */
+    fun stopFollowing(ctx: Context) {
+        set(ctx, PlaceStore.loadManual(ctx) ?: place, gps = false)
+    }
+
     fun set(ctx: Context, p: Place, gps: Boolean) {
         PlaceStore.save(ctx, p, gps)
         place = p

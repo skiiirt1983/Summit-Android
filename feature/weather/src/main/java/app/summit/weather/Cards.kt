@@ -154,10 +154,6 @@ fun DateCard(hz: AuroraState, modifier: Modifier, index: Int) {
             Big("${d.dayOfMonth}", 56)
             if (!LocalCompact.current) Sub("${d.year}")
         }
-        Box(
-            Modifier.align(Alignment.CenterEnd).width(4.dp).fillMaxHeight(0.5f)
-                .background(Brush.verticalGradient(listOf(Ice.Cyan, Color.Transparent)), RoundedCornerShape(2.dp)),
-        )
     }
 }
 
@@ -340,10 +336,18 @@ fun VisibilityCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) 
 @Composable
 fun WindCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
     val measurer = rememberTextMeasurer()
+    // Gusts close to the steady wind = it is blowing hard and constantly (big swings);
+    // a big gap = calm with the odd gust (barely moves); in between = medium.
+    val ratio = (w.windKmh / w.gustKmh.coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
+    val strength = (w.gustKmh / 40.0).coerceIn(0.0, 1.0)
+    val gustAmp = (when { ratio > 0.8 -> 20.0; ratio > 0.55 -> 11.0; else -> 3.0 } * (0.35 + 0.65 * strength)).toFloat()
+    val t1 = loop(2300, reverse = true)
+    val t2 = loop(1370, reverse = true)
     GlassCard(hz, modifier, "Wind", index) {
         Canvas(Modifier.fillMaxSize()) {
-            val c = Offset(size.width / 2, size.height / 2)
-            val r = min(size.width, size.height) / 2 - 4f
+            val swayDeg = (t1.value - 0.5f) * 1.4f + (t2.value - 0.5f) * 0.6f
+            val r = min(size.width, size.height) / 2 * 0.84f
+            val c = Offset(size.width * 0.45f, size.height * 0.55f)
             drawCircle(Ice.Pale.copy(alpha = 0.28f), r, c, style = Stroke(2f))
             for (i in 0 until 36) {
                 val a = i * 10f
@@ -358,15 +362,17 @@ fun WindCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
                 val p = Offset(c.x + (r - 34f) * cos(rad) - m.size.width / 2, c.y + (r - 34f) * sin(rad) - m.size.height / 2)
                 drawText(m, topLeft = p)
             }
-            // arrow points where the wind is going
-            rotate((w.windDir + 180f) % 360f, c) {
+            // arrow points where the wind is going; it sways more the gustier the wind is
+            val sway = swayDeg * gustAmp
+            rotate((w.windDir + 180f) % 360f + sway, c) {
                 val arrow = Path().apply {
-                    moveTo(c.x, c.y - r * 0.62f); lineTo(c.x + 9f, c.y - r * 0.30f); lineTo(c.x, c.y - r * 0.38f); lineTo(c.x - 9f, c.y - r * 0.30f); close()
+                    moveTo(c.x, c.y - r * 0.80f); lineTo(c.x + 20f, c.y - r * 0.30f); lineTo(c.x, c.y - r * 0.44f); lineTo(c.x - 20f, c.y - r * 0.30f); close()
                 }
                 drawPath(arrow, Ice.Cyan)
+                drawLine(Ice.Cyan.copy(alpha = 0.55f), Offset(c.x, c.y - r * 0.40f), Offset(c.x, c.y - r * 0.05f), 6f, cap = StrokeCap.Round)
             }
         }
-        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.TopEnd), horizontalAlignment = Alignment.End) {
             Big("${app.summit.core.Units.speed(w.windKmh).roundToInt()}", 26)
             Sub("${app.summit.core.Units.speedUnit} ${compass(w.windDir)}", size = 10)
         }

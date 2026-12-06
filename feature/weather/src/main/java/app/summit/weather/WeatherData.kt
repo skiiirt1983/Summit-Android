@@ -22,6 +22,7 @@ data class Weather(
     val visibilityM: Double,
     val windKmh: Double,
     val windDir: Int,
+    val gustKmh: Double,
     val uv: Double,
     val code: Int,
     val isDay: Boolean,
@@ -42,7 +43,7 @@ object WeatherRepository {
     suspend fun load(place: Place): Weather = withContext(Dispatchers.IO) {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}" +
             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation," +
-            "weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,visibility,uv_index" +
+            "weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,uv_index" +
             "&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max" +
             "&timezone=auto&forecast_days=1"
         val conn = URL(url).openConnection() as HttpURLConnection
@@ -71,6 +72,7 @@ object WeatherRepository {
             visibilityM = c.optDouble("visibility", 24_000.0),
             windKmh = c.optDouble("wind_speed_10m", 0.0),
             windDir = c.optInt("wind_direction_10m", 0),
+            gustKmh = c.optDouble("wind_gusts_10m", c.optDouble("wind_speed_10m", 0.0)),
             uv = c.optDouble("uv_index", 0.0),
             code = c.optInt("weather_code", 0),
             isDay = c.optInt("is_day", 1) == 1,

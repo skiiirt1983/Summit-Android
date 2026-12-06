@@ -40,25 +40,20 @@ fun BoxScope.SettingsCorner(onOpenSettings: () -> Unit) {
     val ctx = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val cog: @Composable () -> Unit = {
-        Box(
-            Modifier.size(40.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onOpenSettings() },
-            contentAlignment = Alignment.Center,
-        ) { Image(painterResource(R.drawable.ic_settings_cog), "Settings", Modifier.size(32.dp)) }
+        GlassButton(onOpenSettings, Modifier.size(44.dp), RoundedCornerShape(15.dp)) {
+            Image(painterResource(R.drawable.ic_settings_cog), "Settings", Modifier.size(30.dp))
+        }
     }
     val unit: @Composable () -> Unit = {
-        Box(
-            Modifier.height(28.dp).background(Color(0x66061426), RoundedCornerShape(14.dp))
-                .border(1.dp, Ice.Pale.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { Units.set(ctx, !Units.fahrenheit) }
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) { Text(Units.symbol, color = Ice.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+        GlassButton({ Units.set(ctx, !Units.fahrenheit) }, Modifier.height(30.dp), RoundedCornerShape(15.dp)) {
+            Text(Units.symbol, color = Ice.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp))
+        }
     }
     Box(
         Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(top = if (landscape) 9.dp else 20.dp, end = 16.dp),
     ) {
         if (landscape) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { unit(); cog() }
-        else Column(horizontalAlignment = Alignment.CenterHorizontally) { cog(); unit() }
+        else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) { cog(); unit() }
     }
 }

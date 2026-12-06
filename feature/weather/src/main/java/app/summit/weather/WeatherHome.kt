@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +44,7 @@ import app.summit.core.AuroraBackground
 import app.summit.core.Dim
 import app.summit.core.Ice
 import app.summit.core.SettingsCorner
+import app.summit.core.RefreshBadge
 import app.summit.core.LocalCompact
 import app.summit.core.rememberAuroraState
 import kotlinx.coroutines.delay
@@ -66,7 +68,9 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
     var error by remember { mutableStateOf<String?>(null) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    LaunchedEffect(place) {
+    var tick by remember { mutableStateOf(0) }
+    val pull = app.summit.core.rememberPullRefresh { tick++ }
+    LaunchedEffect(place, tick) {
         while (true) {
             try {
                 weather = WeatherRepository.load(place)
@@ -105,7 +109,7 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
                 )
                 CompositionLocalProvider(LocalCompact provides landscape) {
                     Column(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        Modifier.fillMaxSize().nestedScroll(pull.connection).verticalScroll(rememberScrollState())
                             .padding(start = Dim.screenPad, end = Dim.screenPad, bottom = Dim.screenPad),
                     ) {
                         if (landscape) {
@@ -141,6 +145,7 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
                 }
             }
         }
+        RefreshBadge(pull)
         SettingsCorner(onOpenSettings)
         if (searching) {
             PlaceSearchOverlay(

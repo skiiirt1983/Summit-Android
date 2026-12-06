@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -122,10 +124,11 @@ internal fun HeadsUpPanel(lines: List<HeadsLine>, resortName: String, progress: 
                 .background(Color(0xF2061426), shape)
                 .border(1.dp, GoggleGreen.copy(alpha = 0.45f), shape)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
+                .verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Column(Modifier.padding(end = GoggleW + GoggleEnd - 6.dp)) {
+            Column(Modifier.padding(end = GoggleW + GoggleEnd + 4.dp)) {
                 Text("HEADS UP", color = GoggleGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text(resortName, color = Ice.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 24.sp)
                 Text("Next 24 hours", color = Ice.Pale, fontSize = 13.sp)
@@ -142,8 +145,7 @@ internal fun HeadsUpPanel(lines: List<HeadsLine>, resortName: String, progress: 
 
 @Composable
 internal fun Goggles(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Image(
-        painterResource(R.drawable.ic_drawer_goggles), "Heads up",
-        modifier.size(GoggleW, GoggleW * (103f / 160f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
-    )
+    app.summit.core.GlassButton(onClick, modifier, RoundedCornerShape(18.dp)) {
+        Image(painterResource(R.drawable.ic_drawer_goggles), "Heads up", Modifier.padding(8.dp).size(GoggleW, GoggleW * (103f / 160f)))
+    }
 }

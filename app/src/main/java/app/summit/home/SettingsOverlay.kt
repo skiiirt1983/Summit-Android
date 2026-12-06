@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -44,6 +47,7 @@ fun SettingsOverlay(
     onClose: () -> Unit,
 ) {
     BackHandler(onBack = onClose)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val place = SharedPlace.place
     val pinned = ResortStore.pinned
     Box(
@@ -57,13 +61,19 @@ fun SettingsOverlay(
         ) {
             Text("Settings", color = Ice.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
 
-            SettingsBlock("Location", place.name + if (SharedPlace.following) "  -  follows your phone" else "") {
-                SettingsRow("Use my location", "Your phone's approximate position", onUseMyLocation, accent = true)
-                SettingsRow("Search for a place", "Any town, city or ski area", onSearchPlace)
+            SettingsBlock("Weather location", place.name) {
+                ToggleRow(
+                    "Use my phone's GPS", if (SharedPlace.following) "On: the weather follows where you are" else "Off: using the place you chose",
+                    SharedPlace.following,
+                ) { if (it) onUseMyLocation() else SharedPlace.stopFollowing(ctx) }
+                SettingsRow("Search for a place", "Any town, city or ski resort", onSearchPlace)
             }
-            SettingsBlock("Ski area", if (pinned != null) "${pinned.name}  -  chosen by you" else "Nearest to your location") {
-                SettingsRow("Choose a ski area", "Only for the Mountain page", onChooseResort)
-                if (pinned != null) SettingsRow("Follow my location again", "Pick the nearest ski area automatically", onFollowLocation, accent = true)
+            SettingsBlock("Mountain page resort", pinned?.name ?: "Nearest to the weather location") {
+                ToggleRow(
+                    "Nearest resort", if (pinned == null) "On: the closest ski resort to the location above" else "Off: showing the resort you chose",
+                    pinned == null,
+                ) { if (it) onFollowLocation() else onChooseResort() }
+                SettingsRow("Choose a ski resort", "Pick one yourself", onChooseResort)
             }
             SharedPlace.problem?.let {
                 Text(it, color = Ice.Amber, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp))
@@ -104,6 +114,28 @@ private fun SettingsRow(title: String, note: String, onClick: () -> Unit, accent
     }
 }
 
+/** A row with an on/off switch. */
+@Composable
+private fun ToggleRow(title: String, note: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Color(0x33A8D8FF), RoundedCornerShape(18.dp))
+            .clickable { onChange(!on) }.padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ice.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(note, color = Ice.Pale, fontSize = 13.sp)
+        }
+        val x by androidx.compose.animation.core.animateDpAsState(if (on) 22.dp else 0.dp, label = "knob")
+        Box(
+            Modifier.padding(start = 12.dp).size(width = 52.dp, height = 30.dp)
+                .background(if (on) Ice.Cyan else Color(0x553A4C66), RoundedCornerShape(15.dp)).padding(3.dp),
+        ) {
+            Box(Modifier.offset(x = x).size(24.dp).background(if (on) Color(0xFF031018) else Ice.Pale, androidx.compose.foundation.shape.CircleShape))
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Chips(options: List<String>, selected: String, onPick: (String) -> Unit) {
@@ -126,7 +158,7 @@ private fun UnitsBlock() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.padding(horizontal = 6.dp)) {
             Text("UNITS", color = Ice.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
-            Text("Distance also sets wind, snow, heights and pressure (km, m, cm / mi, ft, in). The °C / °F button on a page switches both at once.", color = Ice.Pale, fontSize = 13.sp)
+            Text("Distance also sets wind, snow, heights and pressure. The °C / °F button on a page switches both.", color = Ice.Pale, fontSize = 13.sp)
         }
         UnitRow("Temperature", "°C", "°F", app.summit.core.Units.fahrenheit) { app.summit.core.Units.setTemp(ctx, it) }
         UnitRow("Distance", "km", "mi", app.summit.core.Units.miles) { app.summit.core.Units.setDistance(ctx, it) }
