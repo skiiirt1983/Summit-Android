@@ -13,7 +13,8 @@ Read this first. It is the handoff for any new session. Last updated 2026-12-05 
 ## Working style with Paul (important)
 - Concise, **result first, then what he needs to do**. Plain words, he is not a developer. Say plainly what was and was not tested on the phone (e.g. "portrait only", "not rechecked after the fix").
 - He gives many small design requests in a row, sometimes mid-turn. Do them one at a time, build, install, **look at a screenshot**, commit, then report.
-- Commit locally with small commits (repo is local, no remote). Commit message footer: `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Never push or publish anything.
+- **Always update this CLAUDE.md before finishing a work session or a batch of changes** (what changed, what was tested and not tested, new decisions, new open items) and commit it. It is the only handoff between sessions.
+- Commit locally with small commits. Commit message footer: `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. The repo is public at https://github.com/skiiirt1983/Summit-Android (remote `origin`, branch `master`). **Only push or publish a release when Paul asks.** His email is in the commit history (author), so never add it anywhere else.
 - Never put Paul's email or personal details into outside requests.
 - Ask before big or irreversible things; otherwise pick the obvious default and say so.
 - Paul does not want Claude to change the phone's settings permanently: restore rotation and stay-awake after tests (commands below).
@@ -153,6 +154,15 @@ All built, installed on the S22, committed. Where this differs from older text a
 - **Settings polish:** see the Settings section above (switch rows, renamed sections, Developer hidden, Run all tests).
 - **Not tested on the phone:** pull to refresh, Run all tests, Heads Up scrolling in landscape, the GPS button's blinking and its hand-picked-resort off state, the wind-arrow sway in motion, the cog/pill on Radar, the pill slide when scrolling back up in landscape.
 - **adb in Git Bash:** set `MSYS_NO_PATHCONV=1` or `/sdcard` paths get mangled. Toasts do not show in screenshots reliably.
+
+## Session 3 changes (2026-12-06, from Paul's overnight testing)
+Built, installed on the S22, committed (`85e2447`).
+- **Clouds** (`drawPuff` in `MountainArt.kt`): soft cumulus made of overlapping radial-gradient puffs with a darker belly, replacing the flat ovals. Fairly faint; Paul may want them stronger.
+- **Bottom pull-to-refresh removed** (`PullRefresh` in `core/Buttons.kt`): only pulling down at the top refreshes, on Weather and Mountain. (`fromBottom` is now always false.)
+- **Goggles animation skipped sometimes:** likely the Heads Up panel being composed fresh on the first tap. `HeadsUpPanel` is now always composed (clipped with `clipToBounds`, offset off to the right when closed). Opened once OK; not proven fixed, ask Paul.
+- **First-launch warning:** cause not caught. Fixed the likely ones: no "Loading..." text (blank aurora instead), "Can't reach the weather service" and the "Offline" line only after 2 failed loads (first retry after 4 s, then 30 s; `fails` counter), and the "nearest ski area is X km away" bar is hidden while `SharedPlace.locating`. Ask Paul if he still sees a flash and what it says.
+- **GitHub:** repo `skiiirt1983/Summit-Android` (public), pushed `master`. Pre-release **v0.1.0** has `Summit-0.1.0.apk` (debug-signed, includes the hidden Developer tools). New builds go up as new releases (`gh release create`), only when Paul asks. No licence file yet.
+- **Not tested on the phone:** bottom refresh gone, first-launch blank screen, cloud look in other skies/landscape.
 
 ## Open items / ideas (nothing here is started unless stated)
 - Start the next session by asking Paul how the Dec-5 changes feel after a day of use, especially the not-yet-tested items listed in Session 2.
