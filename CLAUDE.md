@@ -136,6 +136,14 @@ $adb="$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"; $ph="R5CT4466SSR"
 - Pressure number tile removed; the pressure graph stays.
 - Radar: terrain and rings are separate switches; borders always on; status text not on the map.
 
+## Session 2 changes (2026-12-05 evening, from Paul's Dec-5-Changes list) - newer than the text above where they differ
+- **Cog / C-F:** `SettingsCorner(onOpenSettings, scrollPx)` (cog) scrolls away with the page content; `UnitPill()` (C/F) is pinned over the top. Both are placed per page (slide sideways with the page). Paul confirmed this exact behaviour after several flips: do not change it. `Chrome.hide()` hides the cog while an opened graph / full radar is up.
+- **Buttons:** `core/Buttons.kt`: `GlassButton` (glass plate, snap-shrink on touch then spring back; `plate=false` for the goggles, no visible plate), `GpsIcon`, `PullRefresh` + `RefreshBadge` (pull past either end of Weather/Mountain, pill in the screen centre).
+- **Mountain header:** GPS icon next to the resort name: lit only when following the phone AND the shown resort is the nearest; blinks while locating (`SharedPlace.locating`). `SharedPlace.stopFollowing` returns to the last hand-picked place (`PlaceStore.loadManual`). A geocoder result containing "Kootenay Boundary" is renamed "Big White Ski Resort" (`MyLocation.kt`).
+- **Settings:** sections "Weather location" and "Mountain page resort" with on/off switch rows; Developer tools hidden behind a switch; "Run all tests" cycles skies, snow strengths and mountain shapes at 3.5 s each.
+- **Weather page:** wind tile has number top right, smaller centred dial, thick arrow that sways with gustiness (`gustKmh` from `wind_gusts_10m`); date tile bar removed. Mountain stat tiles centred; Heads Up panel scrolls.
+- **adb in Git Bash:** set `MSYS_NO_PATHCONV=1` or `/sdcard` paths get mangled.
+
 ## Open items / ideas (nothing here is started unless stated)
 - **Paul is testing everything on 2026-12-05 and will report in the evening.** Start the next session by asking how it went and what he found.
 - Next features in Paul's order: **Calendar, then Alarms** (he had not chosen details). Ask for the design first (what to show, where events come from). Alarms on Android means `AlarmManager`/exact-alarm permission and notifications: plan permissions early.
