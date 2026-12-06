@@ -34,11 +34,12 @@ import androidx.compose.ui.unit.sp
 
 /** The settings cog: fixed at the top right of the app, it does not move when the page scrolls or slides. */
 @Composable
-fun BoxScope.SettingsCorner(onOpenSettings: () -> Unit) {
+fun BoxScope.SettingsCorner(onOpenSettings: () -> Unit, scrollPx: () -> Int = { 0 }) {
     if (Chrome.hidden) return
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Box(
         Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing)
+            .offset { androidx.compose.ui.unit.IntOffset(0, -scrollPx()) }
             .padding(top = if (landscape) 9.dp else 20.dp, end = 16.dp),
     ) {
         GlassButton(onOpenSettings, Modifier.size(44.dp), RoundedCornerShape(15.dp)) {
@@ -49,12 +50,11 @@ fun BoxScope.SettingsCorner(onOpenSettings: () -> Unit) {
 
 /** The °C/°F button. Each page places its own, so it slides with its page and scrolls away with the page content ([scrollPx]). Portrait: under the cog. Landscape: left of it. */
 @Composable
-fun BoxScope.UnitPill(scrollPx: () -> Int = { 0 }) {
+fun BoxScope.UnitPill() {
     val ctx = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Box(
         Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing)
-            .offset { androidx.compose.ui.unit.IntOffset(0, -scrollPx()) }
             .padding(top = if (landscape) 16.dp else 70.dp, end = if (landscape) 68.dp else 16.dp),
     ) {
         GlassButton({ Units.set(ctx, !Units.fahrenheit) }, Modifier.height(30.dp), RoundedCornerShape(15.dp)) {

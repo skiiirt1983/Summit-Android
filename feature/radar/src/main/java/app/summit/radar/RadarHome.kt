@@ -213,8 +213,8 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
                 }
             }
         }
-        SettingsCorner(onOpenSettings)
-        UnitPill { pageScroll.value }
+        SettingsCorner(onOpenSettings) { pageScroll.value }
+        UnitPill()
         if (expanded) {
             // Tap the map: it fills the window, like the opened graphs. Tap again (or Back) to return.
             Box(
