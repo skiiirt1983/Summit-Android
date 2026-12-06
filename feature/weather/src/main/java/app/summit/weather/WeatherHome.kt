@@ -67,6 +67,7 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
     val hz = rememberAuroraState()
     var weather by remember { mutableStateOf<Weather?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var fails by remember { mutableStateOf(0) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     val scroll = rememberScrollState()
@@ -76,11 +77,12 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
         while (true) {
             try {
                 weather = WeatherRepository.load(place)
-                error = null
+                error = null; fails = 0
                 delay(15 * 60_000L)
             } catch (e: Exception) {
                 error = e.message ?: "No connection"
-                delay(30_000L)
+                fails++
+                delay(if (fails < 2) 4_000L else 30_000L)
             }
         }
     }
@@ -90,7 +92,7 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
         val w = weather
         if (w == null) {
             Text(
-                error?.let { "Can't reach the weather service.\n$it\nRetrying..." } ?: "Loading weather...",
+                if (fails >= 2) "Can't reach the weather service.\n$error\nRetrying..." else "",
                 color = Ice.Pale, fontSize = 16.sp,
                 modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),
             )

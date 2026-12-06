@@ -531,12 +531,25 @@ private fun DrawScope.drawPuff(c: Puff, sec: Float, w: Float, h: Float, s: Mount
     val cx = ((c.x + sec * c.speed * 6f * density) % span) - c.rx
     val sx = w / s.w
     val sy = h / s.h
-    val ry = c.rx * 0.22f
-    drawOval(dark.copy(alpha = alpha * 0.8f), Offset((cx - c.rx) * sx, (c.y + ry * 0.35f) * sy), Size(c.rx * 2 * sx, ry * 1.5f * sy))
-    for (k in 0 until 4) {
-        val ox = (k - 1.5f) * c.rx * 0.45f
-        val rr = c.rx * (0.45f + 0.15f * unit(c.seed + 5, k))
-        drawOval(light.copy(alpha = alpha), Offset((cx + ox - rr) * sx, (c.y - ry * (0.2f + 0.5f * unit(c.seed + 6, k))) * sy), Size(rr * 2 * sx, ry * 1.6f * sy))
+    // soft cumulus: overlapping round puffs, each fading out at the edge, a darker belly underneath, lit on top
+    val base = c.y * sy
+    val unitR = c.rx * sx * 0.30f
+    val n = 7
+    for (k in 0 until n) {
+        val t = (k + 0.5f) / n                      // 0..1 across the cloud
+        val arch = 1f - (2f * t - 1f) * (2f * t - 1f)   // tall in the middle
+        val r = unitR * (0.7f + 0.9f * arch) * (0.85f + 0.3f * unit(c.seed + 5, k))
+        val x = (cx - c.rx + 2f * c.rx * t) * sx
+        val y = base - r * (0.25f + 0.55f * arch)
+        drawCircle(Brush.radialGradient(0f to dark.copy(alpha = alpha * 0.9f), 0.55f to dark.copy(alpha = alpha * 0.55f), 1f to Color.Transparent, center = Offset(x, y + r * 0.35f), radius = r * 1.05f), r * 1.05f, Offset(x, y + r * 0.35f))
+    }
+    for (k in 0 until n) {
+        val t = (k + 0.5f) / n
+        val arch = 1f - (2f * t - 1f) * (2f * t - 1f)
+        val r = unitR * (0.7f + 0.9f * arch) * (0.85f + 0.3f * unit(c.seed + 5, k))
+        val x = (cx - c.rx + 2f * c.rx * t) * sx
+        val y = base - r * (0.25f + 0.55f * arch) - r * 0.15f
+        drawCircle(Brush.radialGradient(0f to light.copy(alpha = alpha), 0.6f to light.copy(alpha = alpha * 0.7f), 1f to Color.Transparent, center = Offset(x, y), radius = r), r, Offset(x, y))
     }
 }
 

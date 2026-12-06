@@ -130,6 +130,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
     BackHandler(enabled = headsOpen) { headsOpen = false }
     var data by remember { mutableStateOf<Mountain?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var fails by remember { mutableStateOf(0) }
     val hz = rememberAuroraState()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -161,11 +162,12 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
         while (true) {
             try {
                 data = MountainRepository.load(r)
-                error = null
+                error = null; fails = 0
                 delay(15 * 60_000L)
             } catch (e: Exception) {
                 error = e.message ?: "No connection"
-                delay(30_000L)
+                fails++
+                delay(if (fails < 2) 4_000L else 30_000L)
             }
         }
     }
@@ -176,7 +178,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
         val d = data
         if (d == null) {
             Text(
-                if (resort == null) "No ski area found" else error?.let { "Can't reach the weather service.\n$it\nRetrying..." } ?: "Loading the mountain...",
+                if (resort != null && fails >= 2) "Can't reach the weather service.\n$error\nRetrying..." else "",
                 color = Ice.Pale, fontSize = 16.sp,
                 modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),
             )
@@ -208,7 +210,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
                         }
                         val range = if (d.resort.lo != null && d.resort.hi != null) "${app.summit.core.Units.len(d.resort.lo!!.toDouble()).roundToInt()} to ${app.summit.core.Units.len(d.resort.hi!!.toDouble()).roundToInt()} ${app.summit.core.Units.lenUnit}  -  " else ""
                         Text(range + describe(d.bands[d.bands.size / 2].code), color = Ice.Pale, fontSize = 16.sp)
-                        if (error != null) Text("Offline - showing the last reading", color = Ice.Amber, fontSize = 12.sp)
+                        if (error != null && fails >= 2) Text("Offline - showing the last reading", color = Ice.Amber, fontSize = 12.sp)
                     }
                     notice(d.resort, place, pinned != null, SharedPlace.following)?.let { Notice(it, onOpenSettings) }
 
@@ -295,7 +297,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
 private fun notice(r: Resort, place: Place, pinned: Boolean, following: Boolean): String? {
     SharedPlace.problem?.let { return it }
     // A ski area or place the user chose by hand is a decision, not a mismatch: no distance warning.
-    if (pinned || !following) return null
+    if (pinned || !following || SharedPlace.locating) return null
     val raw = distanceKm(r.lat, r.lon, place.lat, place.lon)
     if (raw <= 60) return null
     val km = app.summit.core.Units.dist(raw).roundToInt()
@@ -397,7 +399,7 @@ private fun HeroMountain(d: Mountain, animate: Boolean, headsP: Float, onToggle:
             ) { BandChip(b) }
         }
         // The Heads Up slides out of the tile's right edge over the mountain; only this tile changes, not the page.
-        if (headsP > 0.01f) HeadsUpPanel(remember(d, app.summit.core.Units.key) { d.heads() }, d.resort.name, headsP, onClose = onToggle)
+        HeadsUpPanel(remember(d, app.summit.core.Units.key) { d.heads() }, d.resort.name, headsP, onClose = onToggle)
         Goggles(Modifier.align(Alignment.TopEnd).padding(top = GoggleTop - 8.dp, end = GoggleEnd - 8.dp), onToggle)
     }
 }

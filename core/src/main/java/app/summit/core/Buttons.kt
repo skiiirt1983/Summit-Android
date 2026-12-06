@@ -116,12 +116,8 @@ class PullRefresh internal constructor(private val thresholdPx: Float, private v
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
             if (source != NestedScrollSource.UserInput) return Offset.Zero
             if (consumed.y != 0f) { pull = 0f; return Offset.Zero }   // the list still moved: not at an end
-            if (available.y != 0f) {
-                val bottom = available.y < 0f
-                if (bottom != fromBottom) pull = 0f
-                fromBottom = bottom
-                pull += kotlin.math.abs(available.y)
-            }
+            if (available.y < 0f) { pull = 0f; return Offset.Zero }   // bottom: no refresh there
+            if (available.y > 0f) pull += available.y
             return Offset.Zero
         }
 

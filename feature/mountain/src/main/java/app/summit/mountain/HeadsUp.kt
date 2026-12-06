@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -115,7 +116,7 @@ internal val GoggleEnd = 22.dp  // from the tile's right edge: the goggles sit a
  */
 @Composable
 internal fun HeadsUpPanel(lines: List<HeadsLine>, resortName: String, progress: Float, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
         val widthPx = constraints.maxWidth
         val shape = RoundedCornerShape(26.dp)
         Column(
