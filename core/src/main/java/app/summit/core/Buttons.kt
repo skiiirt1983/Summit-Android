@@ -58,7 +58,16 @@ fun GlassButton(
 ) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, label = "press")
+    // Shrinks the instant a finger lands, holds a beat even on a quick tap, then springs back with a little bounce.
+    val press = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(pressed) {
+        if (pressed) press.snapTo(0.82f)
+        else {
+            delay(90)
+            press.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 500f))
+        }
+    }
+    val scale = press.value
     val up = if (pressed) 0xCC3A6A9C else if (lit) 0xB0235A80 else 0xAA1C3550
     Box(
         modifier.graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (!plate && pressed) 0.75f else 1f }
