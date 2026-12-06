@@ -262,7 +262,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
         }
         RefreshBadge(pull)
         SettingsCorner(onOpenSettings) { scroll.value }
-        UnitPill()
+        UnitPill { scroll.value }
         open?.let { o ->
             val t = allTiles.firstOrNull { it.title == o.title } ?: o
             Box(
