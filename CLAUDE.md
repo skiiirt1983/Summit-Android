@@ -2,6 +2,8 @@
 
 Read this first. It is the handoff for any new session. Last updated 2026-12-05 (end of the second session: Paul's Dec-5 change list done), last commit `c132bbd` plus the CLAUDE.md update after it.
 
+**Next big job (planned 2026-12-07, not started):** make Summit more than a ski hill app. The design and the build order are in the last section, "Plan: beyond ski hills". Read it before starting.
+
 ## What this is
 **Summit** is a free, open-source, standalone Android app (package `app.summit.home`, repo `C:\dev\summit-android`, version 0.1.0, minSdk 26, targetSdk 35). It is a modular, very visual home/weather app for Paul (user), who skis in BC/Alberta. It replaces a costly ESP32 hardware project (`C:\dev\project-summit`, a different repo with its own huge CLAUDE.md about flashing a board: **none of its flash/way-back/test-limit rules apply here**, this is a phone app and nothing is flashed).
 
@@ -161,3 +163,62 @@ All built, installed on the S22, committed. Where this differs from older text a
 - Mountain polish noted but not done: dawn/dusk/rain/fog looks and snow effects not re-checked after the last changes; landscape opened-graph view not rechecked; snow-by-hour bars not seen with real snow in the forecast; long resort names next to the cog/C-F pill not checked on small screens.
 - Before any release: remove the Developer block (and `DevOptions`), add a proper About/credits screen, check attribution wording, consider moving the Radar credits there, add a real app icon check (`design/` has the icon sources), decide on a Play Store / F-Droid path (Paul wants it free and open source; no licence file chosen yet).
 - Known limits: the Radar forecast is extrapolation only (no model); radar frames cover only North America; the ski-area list is BC and Alberta only; Open-Meteo has no radar-based nowcast.
+
+## Plan: beyond ski hills (agreed with Paul 2026-12-07, not started)
+Docs only so far: nothing below is built. Paul will build it in a local Claude Code session with the S22 plugged in, one step at a time, using the usual build / install / screenshot / commit loop above. Where this plan leaves a choice open it says so: ask Paul, do not guess.
+
+### Why
+Make the Mountain page useful for snowmobilers and anyone else heading into the mountains, not only to ski hills. The places they go are peaks, passes, ranges, staging areas and backcountry zones, not resorts.
+
+### What kind of app this is (sets the scope)
+- **A plan-ahead app.** People check it at home before they leave, often the day before. The forecast data is good enough for that.
+- **Offline use and "no cell coverage" use are NOT goals.** Do not build offline caches, map downloads or coverage features.
+
+### Hard rules (apply to every step)
+1. **No avalanche data or features of any kind, no Avalanche Canada, and do not bring the topic up with Paul or in the app.** The usable data is paywalled and Paul will not support it. (The older note under "Data sources" says the same.)
+2. **Liability split.** Ski areas (controlled boundaries) may get recommendations, as today (e.g. "lifts could be held"). **Every other place gets pure weather facts only**: no safety wording, no "good to ride", "safe", "dangerous", "caution", "recommended", go/no-go, scores or ratings. This covers Heads Up lines, notices, toasts, tile notes and colours that read as a warning. Enforce it in code, not just in wording (see step 5).
+3. Keep the existing look, cog/pill behaviour and "Decisions already made". This plan adds to the Mountain page, it does not redesign it.
+
+### The user flow Paul asked for
+1. **The user sets a location**: search by name, drop a pin on a map, or use the phone's GPS (as today).
+2. **Known place?** If the location is (or is very close to) a place we know with a **base and a summit height**, load it straight away, exactly like a ski area today (summit/mid/base bands from Open-Meteo with `elevation=`).
+3. **Not known?** Find the **nearest known place** and ask: *"No mountain data at your pin. Nearest is Mount X (2,450 m), 6 km north-east. Use the weather from there?"* Buttons: **Use Mount X** / **Use my pin anyway** / **Pick another place**.
+4. The answer is remembered (the place is pinned and goes into a short "Recent places" list), so the question is not asked again for the same spot.
+
+Notes on "matching weather data": Open-Meteo's grid is a few km wide and we already ask it per height with `elevation=`. So any point in BC/Alberta *has* weather; what makes a place "known" is that we have trustworthy **base and top heights** for it. The question in step 3 is really "is this nearby place's height range what you meant?". Wording in the app should stay plain, as above.
+
+### Data model change
+- Today: `Resort(name, region, lat, lon, lo, hi)` in `feature/weather/.../PlaceSearch.kt`, loaded by `Resorts.load` from `assets/resorts.json` (77 BC/AB ski areas made by `tools/make_resorts.py` from OpenSkiMap). `ResortStore` (in `MountainData.kt`) pins one by name in prefs `summit` key `resort_name`, `nearest()` picks by `distanceKm`. `MountainRepository.load(r: Resort)` builds Summit/Mid/Base bands when `lo` and `hi` are known, else one "Resort" band.
+- Proposed: rename the idea to **`Spot`** with a **`kind`**: `SKI_AREA`, `PEAK`, `PASS`, `AREA` (named range/backcountry zone), `PIN` (the user's own point). Same fields plus `kind`. `controlled = kind == SKI_AREA` is the one switch that decides recommendation vs facts-only wording.
+- Simplest path: add `kind` to `Resort` with default `SKI_AREA` and rename later, so every existing call keeps working. Keep the `resort_name` pref readable (old installs) and add `spot_kind` beside it; a `PIN` also needs its lat/lon/lo/hi saved because it is not in any bundled list.
+
+### Where base and top heights come from
+- **Ski areas:** as today (OpenSkiMap run min/max elevation).
+- **Peaks and passes:** bundle them from OpenStreetMap, like the resorts. New script `tools/make_spots.py`: Overpass query for BC and Alberta, `natural=peak` with `name` and `ele`, `mountain_pass=yes` or `natural=saddle` with `name` and `ele`. Output `feature/weather/src/main/assets/spots.json` in the same compact row format (`n`, `r`, `lat`, `lon`, `lo`, `hi`, plus `k` for kind). Check the file size: there are many thousands of named peaks; if the asset passes ~1-2 MB, keep only peaks above a height or with some prominence, and ask Paul. Licence is ODbL, already credited ("OpenStreetMap contributors").
+  - Peak: `hi` = its `ele`. Pass: `hi` = its `ele`.
+  - `lo` (the base) is not in OSM. Fill it from the **Open-Meteo Elevation API** (free, no key, Copernicus 90 m DEM): `https://api.open-meteo.com/v1/elevation?latitude=a,b,c&longitude=x,y,z` returns heights for up to 100 points per call. Rule to try: sample a ring of points 3-5 km around the peak/pass and take the lowest as the base. Do it in the build script (once) so the app stays simple; cap the base-to-top drop (e.g. 1,500 m) so a deep valley next door does not turn one band into a canyon.
+- **User pin ("Use my pin anyway"):** call the same Elevation API from the app for the pin (that is the base) plus a ring around it; the highest sample within a few km is the top. Then show both heights on the confirm card and **let the user edit them** (snowmobilers know their staging height and how high they ride). Open choice for Paul: also allow typing heights by hand for any spot.
+- Band labels: ski areas keep Summit / Mid / Base. For everything else Paul earlier liked **staging area as the base and alpine as the top**: proposed labels **Alpine / Mid / Staging** for `PIN` and `AREA`, **Top / Mid / Base** for `PEAK` and `PASS`. Confirm with Paul on the phone.
+
+### Picking a location on a map
+- There is no map library and we keep it that way. Reuse what Radar already has: NASA GIBS terrain picture + Natural Earth borders (`RadarData.kt`, `Borders.kt`, `MapCanvas`). A full-screen picker (new `Screen` overlay like `PlaceSearch`) that shows terrain around the current place, lets the user pan, switch range (the radar 100/200/400 km steps, plus a closer one), tap to drop a pin, and shows bundled spots as small dots so they can tap a known one directly.
+- Map pictures only download while the picker is open (same rule as Radar's `active`).
+
+### Search changes
+- `PlaceSearch` / `ResortSearch` list bundled spots too: ski areas first (as now), then peaks/passes/areas, each line saying its kind and height range ("Peak, BC - 1,180 to 2,450 m"). A **"Drop a pin on the map"** row next to "Use my location".
+
+### Build order (each step is phone-testable on its own; commit after each)
+1. **Model:** add `kind` to `Resort` (default ski area), thread it through `ResortStore` and `MountainRepository.load`. Nothing visible changes. Build, install, check the Mountain page looks the same.
+2. **Wording split:** give `buildHeads` (`HeadsUp.kt`) a `controlled: Boolean`. When false: no "lifts could be held", no warning tint (use neutral kinds only), facts like "Gusts to 85 km/h around 3 PM", "Rain possible up to mid height, first around 2 PM", freezing level, Sunrise, Sunset. Check every other string on the Mountain page the same way (header notice, stat-tile notes, the ">60 km away" notice must not say anything about suitability). Test with the dev switches by forcing a non-ski kind.
+3. **Data:** write `tools/make_spots.py`, generate `spots.json`, load it next to `resorts.json`, show it in search. Report the count and file size to Paul.
+4. **Elevation helper:** small `Elevation` object (weather module, `HttpURLConnection` on `Dispatchers.IO` like the rest): `at(points): List<Double?>`. Used by the pin flow.
+5. **Resolve flow + confirm card:** "known place within ~2-3 km" goes straight in; otherwise the nearest spot (search radius ~50 km) goes on a frosted `GlassCard` with the three buttons above. If nothing is within 50 km, offer only "Use my pin" (heights from the Elevation API) and "Pick another place". Remember the choice. The GPS button keeps its current meaning (lit = following the phone and showing the nearest spot).
+6. **Map picker** (reusing radar drawing).
+7. **Plan-ahead view (proposal, ask Paul first):** a Today / Tomorrow switch on the Mountain page that moves the Heads Up window and the hero readings to tomorrow's daylight hours, since people check the day before. The 10-day snow and "Next storm" already help here.
+8. **Credits and Settings:** Settings "Mountain page resort" block becomes "Mountain page place" (Nearest place switch, Choose a place row, Drop a pin row). Credits line gains "Elevation: Copernicus DEM via Open-Meteo" if the Elevation API is used. Update this CLAUDE.md as things land (move finished items into the normal sections above).
+
+### Keep in mind
+- Open-Meteo's `elevation=` corrects temperature for height but cannot invent valley/ridge winds: say "model forecast" plainly, never more than that.
+- Bundled lists are BC and Alberta only, like the ski areas. Other regions = run the scripts with other region codes later.
+- Liability rule wins over "too much is good": add data freely, never add advice outside ski areas.
+- The repo now also lives on GitHub (`skiiirt1983/Summit-Android`); this plan arrived as a branch/pull request. The older "repo is local, never push" note was written before that: ask Paul how he wants pushes handled from the local session.
