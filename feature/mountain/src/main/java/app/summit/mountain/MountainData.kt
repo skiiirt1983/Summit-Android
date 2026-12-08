@@ -188,24 +188,31 @@ object ResortStore {
     fun init(ctx: Context, all: List<Resort>) {
         if (ready) return
         ready = true
+        MyPlaces.init(ctx)
         val prefs = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         val name = prefs.getString("resort_name", null)
         // Old installs saved only the name; those were always ski areas.
         val kind = app.summit.weather.SpotKind.of(prefs.getString("spot_kind", null))
-        pinned = all.firstOrNull { it.name == name && it.kind == kind }
+        val same = (MyPlaces.list + all).filter { it.name == name && it.kind == kind }
+        // Several places can share a name (three "Frisby Ridge" points): the saved position picks the right one.
+        pinned = if (prefs.contains("spot_lat") && same.size > 1) {
+            val lat = Double.fromBits(prefs.getLong("spot_lat", 0)); val lon = Double.fromBits(prefs.getLong("spot_lon", 0))
+            same.minByOrNull { distanceKm(it.lat, it.lon, lat, lon) }
+        } else same.firstOrNull()
     }
 
     fun pin(ctx: Context, r: Resort) {
-        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("resort_name", r.name).putString("spot_kind", r.kind.name).apply()
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("resort_name", r.name).putString("spot_kind", r.kind.name)
+            .putLong("spot_lat", r.lat.toBits()).putLong("spot_lon", r.lon.toBits()).apply()
         pinned = r
     }
 
     fun followLocation(ctx: Context) {
-        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().remove("resort_name").remove("spot_kind").apply()
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().remove("resort_name").remove("spot_kind").remove("spot_lat").remove("spot_lon").apply()
         pinned = null
     }
 
-    /** The nearest ski area. (Peaks and passes are only chosen by hand until the "nearest place" flow, plan step 5, exists.) */
+    /** The nearest ski area. "Nearest resort" follows ski areas only; peaks, passes and My places are chosen by hand in the chooser. */
     fun nearest(all: List<Resort>, p: Place): Resort? =
         all.filter { it.kind == app.summit.weather.SpotKind.SKI_AREA }.minByOrNull { distanceKm(it.lat, it.lon, p.lat, p.lon) }
 }
