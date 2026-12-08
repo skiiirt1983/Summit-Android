@@ -192,8 +192,9 @@ object ResortStore {
         pinned = null
     }
 
+    /** The nearest ski area. (Peaks and passes are only chosen by hand until the "nearest place" flow, plan step 5, exists.) */
     fun nearest(all: List<Resort>, p: Place): Resort? =
-        all.minByOrNull { distanceKm(it.lat, it.lon, p.lat, p.lon) }
+        all.filter { it.kind == app.summit.weather.SpotKind.SKI_AREA }.minByOrNull { distanceKm(it.lat, it.lon, p.lat, p.lon) }
 }
 
 fun allResorts(ctx: Context): List<Resort> = Resorts.load(ctx)

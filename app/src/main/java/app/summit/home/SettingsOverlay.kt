@@ -87,7 +87,8 @@ fun SettingsOverlay(
             ToggleRow("Developer tools", "For testing. Hidden unless switched on.", devOpen) { devOpen = it }
             if (devOpen) DeveloperBlock()
             Text(
-                "Weather: Open-Meteo.com (CC BY 4.0). Ski areas: OpenSkiMap / OpenStreetMap contributors (ODbL).",
+                "Weather: Open-Meteo.com (CC BY 4.0). Ski areas: OpenSkiMap / OpenStreetMap contributors (ODbL). " +
+                    "Peaks and passes: OpenStreetMap contributors (ODbL). Base heights: Terrain Tiles (Mapzen, AWS Open Data: SRTM, GMTED, NRCan CDEM).",
                 color = Ice.Pale.copy(alpha = 0.6f), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
             )
         }

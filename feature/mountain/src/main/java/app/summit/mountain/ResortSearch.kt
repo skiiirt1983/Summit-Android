@@ -47,7 +47,8 @@ fun ResortSearchOverlay(resorts: List<Resort>, onPick: (Resort) -> Unit, onClose
     BackHandler(onBack = onClose)
     LaunchedEffect(Unit) { focus.requestFocus() }
     val shown = remember(query) {
-        if (query.isBlank()) resorts
+        // Nothing typed: the ski areas only (the peaks list is long). Typing searches peaks and passes too.
+        if (query.isBlank()) resorts.filter { it.kind == app.summit.weather.SpotKind.SKI_AREA }
         else app.summit.weather.Resorts.match(resorts, query, limit = 30)
     }
 
@@ -64,7 +65,7 @@ fun ResortSearchOverlay(resorts: List<Resort>, onPick: (Resort) -> Unit, onClose
                 value = query,
                 onValueChange = { query = it },
                 singleLine = true,
-                placeholder = { Text("Search ski areas", color = Ice.Pale.copy(alpha = 0.6f)) },
+                placeholder = { Text("Search ski areas, peaks and passes", color = Ice.Pale.copy(alpha = 0.6f)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 shape = RoundedCornerShape(20.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -84,7 +85,7 @@ fun ResortSearchOverlay(resorts: List<Resort>, onPick: (Resort) -> Unit, onClose
                     ) {
                         Text(r.name, color = Ice.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         val elev = if (r.lo != null && r.hi != null) "  -  ${app.summit.core.Units.len(r.lo!!.toDouble()).toInt()} to ${app.summit.core.Units.len(r.hi!!.toDouble()).toInt()} ${app.summit.core.Units.lenUnit}" else ""
-                        Text("${if (r.region == "BC") "British Columbia" else "Alberta"}$elev", color = Ice.Pale, fontSize = 13.sp)
+                        Text("${r.kind.label}, ${if (r.region == "BC") "British Columbia" else "Alberta"}$elev", color = Ice.Pale, fontSize = 13.sp)
                     }
                 }
             }
