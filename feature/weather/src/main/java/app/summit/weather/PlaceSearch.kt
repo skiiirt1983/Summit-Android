@@ -130,11 +130,40 @@ object PlaceStore {
     }
 }
 
-/** A ski area from the bundled OpenSkiMap list (assets/resorts.json, made by tools/make_resorts.py). */
-data class Resort(val name: String, val region: String, val lat: Double, val lon: Double, val lo: Int?, val hi: Int?) {
+/**
+ * What kind of mountain place a [Resort] is. Only ski areas (controlled terrain) may get advice such as
+ * "lifts could be held"; every other kind gets weather facts only. [Resort.controlled] is the one switch for that.
+ */
+enum class SpotKind(val label: String) {
+    SKI_AREA("Ski resort"), PEAK("Peak"), PASS("Pass"), AREA("Area"), PIN("My place");
+
+    companion object {
+        fun of(s: String?) = entries.firstOrNull { it.name == s } ?: SKI_AREA
+    }
+}
+
+/**
+ * A mountain place the Mountain page can show: a ski area from the bundled OpenSkiMap list (assets/resorts.json,
+ * made by tools/make_resorts.py) or, later, a peak, pass, area or the user's own pin. [lo] and [hi] are base and top heights in metres.
+ */
+data class Resort(
+    val name: String, val region: String, val lat: Double, val lon: Double, val lo: Int?, val hi: Int?,
+    val kind: SpotKind = SpotKind.SKI_AREA,
+) {
+    /** True only for ski areas: they may get recommendations. Everything else gets facts only. */
+    val controlled: Boolean get() = kind == SpotKind.SKI_AREA
+
+    /** Names for the top, middle and bottom heights. */
+    val bandLabels: Triple<String, String, String>
+        get() = when (kind) {
+            SpotKind.SKI_AREA -> Triple("Summit", "Mid", "Base")
+            SpotKind.PIN, SpotKind.AREA -> Triple("Alpine", "Mid", "Staging")
+            SpotKind.PEAK, SpotKind.PASS -> Triple("Top", "Mid", "Base")
+        }
+
     fun hit(): PlaceHit {
         val elev = if (lo != null && hi != null) "  -  ${app.summit.core.Units.len(lo.toDouble()).toInt()} to ${app.summit.core.Units.len(hi.toDouble()).toInt()} ${app.summit.core.Units.lenUnit}" else ""
-        return PlaceHit(Place(name, lat, lon), "Ski resort, $region$elev")
+        return PlaceHit(Place(name, lat, lon), "${kind.label}, $region$elev")
     }
 }
 

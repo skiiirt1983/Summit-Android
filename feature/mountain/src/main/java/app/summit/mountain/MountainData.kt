@@ -69,7 +69,7 @@ object MountainRepository {
         val hi = r.hi
         val lo = r.lo
         val levels: List<Pair<String, Int?>> =
-            if (hi != null && lo != null && hi > lo) listOf("Summit" to hi, "Mid" to (lo + hi) / 2, "Base" to lo)
+            if (hi != null && lo != null && hi > lo) r.bandLabels.let { (top, mid, low) -> listOf(top to hi, mid to (lo + hi) / 2, low to lo) }
             else listOf("Resort" to null)
         val answers = levels.map { (_, e) -> async(Dispatchers.IO) { fetch(r, e) } }.map { it.await() }
         val mid = answers[answers.size / 2]
@@ -175,17 +175,20 @@ object ResortStore {
     fun init(ctx: Context, all: List<Resort>) {
         if (ready) return
         ready = true
-        val name = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("resort_name", null)
-        pinned = all.firstOrNull { it.name == name }
+        val prefs = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val name = prefs.getString("resort_name", null)
+        // Old installs saved only the name; those were always ski areas.
+        val kind = app.summit.weather.SpotKind.of(prefs.getString("spot_kind", null))
+        pinned = all.firstOrNull { it.name == name && it.kind == kind }
     }
 
     fun pin(ctx: Context, r: Resort) {
-        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("resort_name", r.name).apply()
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("resort_name", r.name).putString("spot_kind", r.kind.name).apply()
         pinned = r
     }
 
     fun followLocation(ctx: Context) {
-        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().remove("resort_name").apply()
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().remove("resort_name").remove("spot_kind").apply()
         pinned = null
     }
 
