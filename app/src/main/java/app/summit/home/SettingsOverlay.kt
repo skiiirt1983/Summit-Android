@@ -39,6 +39,7 @@ import app.summit.core.Dim
 import app.summit.core.Ice
 import app.summit.mountain.ResortStore
 import app.summit.weather.SharedPlace
+import kotlinx.coroutines.launch
 
 /** Where things are set: the place the whole app uses, and which ski area the Mountain page shows. */
 @Composable
@@ -262,6 +263,23 @@ private fun DeveloperBlock() {
                 Text("$name: ${g.stats()}", color = Ice.Pale, fontSize = 12.sp)
             }
         }
+        // Step 4 check: the heights a dropped pin would get (one Open-Meteo call, 17 points; cached per place).
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        var heightsText by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("Base at the weather location, top within 6 km. Costs 17 Open-Meteo calls.") }
+        SettingsRow("Heights around the weather location", heightsText, {
+            val p = SharedPlace.place
+            if (p == null) heightsText = "No weather location yet." else {
+                heightsText = "Asking..."
+                scope.launch {
+                    heightsText = try {
+                        val h = app.summit.weather.Elevation.around(p.lat, p.lon)
+                        with(app.summit.core.Units) { "${p.name}: base ${len(h.base.toDouble()).toInt()} $lenUnit, top ${len(h.top.toDouble()).toInt()} $lenUnit" }
+                    } catch (e: app.summit.core.NetBusy) {
+                        "Paused to go easy on the service. Try after ${app.summit.core.WeatherGuard.retryAtText()}."
+                    } catch (e: Exception) { "Failed: ${e.message}" }
+                }
+            }
+        })
         Text("Place kind (wording check)", color = Ice.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp))
         val spots = listOf("auto", "ski", "peak", "pass", "area", "pin")
         Chips(spots, spots[DevOptions.spotKind + 1]) { DevOptions.spotKind = spots.indexOf(it) - 1 }

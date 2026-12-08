@@ -36,25 +36,28 @@ open class NetGuard(private val id: String, private val perMinute: Int, private 
         p.getString("${id}_sent", null)?.split(',')?.mapNotNull { it.toLongOrNull() }?.let { sent.addAll(it) }
     }
 
-    /** Call right before sending. Throws [NetBusy] while waiting, or when this request would pass a ceiling. */
+    /**
+     * Call right before sending. Throws [NetBusy] while waiting, or when this request would pass a ceiling.
+     * [cost] = how many calls the server counts it as (Open-Meteo counts every location in one request).
+     */
     @Synchronized
-    fun check() {
+    fun check(cost: Int = 1) {
         val now = System.currentTimeMillis()
         if (now < blockedUntil) throw NetBusy("busy")
         while (sent.isNotEmpty() && sent.first() < now - DAY) sent.removeFirst()
         val lastMinute = sent.count { it > now - MINUTE }
         val lastHour = sent.count { it > now - HOUR }
-        if (lastMinute >= perMinute || lastHour >= perHour || sent.size >= perDay) {
+        if (lastMinute + cost > perMinute || lastHour + cost > perHour || sent.size + cost > perDay) {
             // Our own ceiling: wait until the oldest request in the full window has aged out.
             blockedUntil = when {
-                sent.size >= perDay -> sent.first() + DAY
-                lastHour >= perHour -> sent.first { it > now - HOUR } + HOUR
-                else -> sent.first { it > now - MINUTE } + MINUTE
+                sent.size + cost > perDay -> (sent.firstOrNull() ?: now) + DAY
+                lastHour + cost > perHour -> (sent.firstOrNull { it > now - HOUR } ?: now) + HOUR
+                else -> (sent.firstOrNull { it > now - MINUTE } ?: now) + MINUTE
             }
             persist()
             throw NetBusy("limit")
         }
-        sent.addLast(now)
+        repeat(cost) { sent.addLast(now) }
         persist()  // every send, so a force-stop cannot reset the ceilings
     }
 
@@ -107,9 +110,10 @@ open class NetGuard(private val id: String, private val perMinute: Int, private 
 
 /**
  * Open-Meteo (forecast and place search). Its free limit is 600 a minute, 5,000 an hour, 10,000 a day per internet
- * address, and it counts every location in a request. Normal use here is about 16 an hour (both pages every 15 min).
+ * address, and it counts every location in a request. Normal use here is about 16 an hour (both pages every 15 min);
+ * a new pin costs 17 (the [app.summit.weather.Elevation] lookup).
  */
-object WeatherGuard : NetGuard("openmeteo", perMinute = 20, perHour = 120, perDay = 800)
+object WeatherGuard : NetGuard("openmeteo", perMinute = 40, perHour = 200, perDay = 800)
 
 /** Environment Canada GeoMet radar pictures: one loop is 23 requests; normal use is one loop every 6 min while Radar is on screen. */
 object RadarGuard : NetGuard("geomet", perMinute = 60, perHour = 400, perDay = 2500)
