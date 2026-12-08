@@ -137,7 +137,7 @@ object PlaceStore {
  * "lifts could be held"; every other kind gets weather facts only. [Resort.controlled] is the one switch for that.
  */
 enum class SpotKind(val label: String) {
-    SKI_AREA("Ski resort"), PEAK("Peak"), PASS("Pass"), AREA("Area"), PIN("My place");
+    SKI_AREA("Ski resort"), PEAK("Peak"), PASS("Pass"), AREA("Sled area"), PIN("My place");
 
     companion object {
         fun of(s: String?) = entries.firstOrNull { it.name == s } ?: SKI_AREA
@@ -175,7 +175,7 @@ object Resorts {
      * Ski areas (assets/resorts.json) followed by named peaks and passes (assets/spots.json, made by tools/make_spots.py).
      * Read once and kept: the peaks list is about ten thousand rows.
      */
-    fun load(ctx: Context): List<Resort> = cached ?: (read(ctx, "resorts.json") + read(ctx, "spots.json")).also { cached = it }
+    fun load(ctx: Context): List<Resort> = cached ?: (read(ctx, "resorts.json") + read(ctx, "spots.json") + read(ctx, "areas.json")).also { cached = it }
 
     private fun read(ctx: Context, file: String): List<Resort> = try {
         val arr = org.json.JSONArray(ctx.assets.open(file).bufferedReader().use { it.readText() })
@@ -184,7 +184,7 @@ object Resorts {
             Resort(
                 o.getString("n"), o.getString("r"), o.getDouble("lat"), o.getDouble("lon"),
                 if (o.isNull("lo")) null else o.getInt("lo"), if (o.isNull("hi")) null else o.getInt("hi"),
-                when (o.optString("k")) { "peak" -> SpotKind.PEAK; "pass" -> SpotKind.PASS; else -> SpotKind.SKI_AREA },
+                when (o.optString("k")) { "peak" -> SpotKind.PEAK; "pass" -> SpotKind.PASS; "area" -> SpotKind.AREA; else -> SpotKind.SKI_AREA },
             )
         }
     } catch (e: Exception) {
@@ -195,7 +195,7 @@ object Resorts {
     fun match(all: List<Resort>, query: String, limit: Int = 6): List<Resort> {
         val words = query.lowercase().split(' ', '.').filter { it.isNotBlank() }
         if (words.isEmpty()) return emptyList()
-        return all.filter { r -> val n = r.name.lowercase(); words.all { it in n } }
+        return all.filter { r -> val n = r.name.lowercase(); words.all { it in n || (r.kind == SpotKind.AREA && it in "sled area snowmobile") } }
             .sortedWith(compareBy({ if (it.kind == SpotKind.SKI_AREA) 0 else 1 }, { if (it.name.lowercase().startsWith(words.first())) 0 else 1 }))
             .take(limit)
     }

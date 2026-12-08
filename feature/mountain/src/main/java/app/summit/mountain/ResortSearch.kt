@@ -85,13 +85,14 @@ fun ResortSearchOverlay(resorts: List<Resort>, onPick: (Resort) -> Unit, onClose
     val mine = MyPlaces.list.toList()
     val shown = remember(query, mine, here) {
         val km = { r: Resort -> distanceKm(r.lat, r.lon, here.lat, here.lon) }
-        // Nothing typed: the ski areas only, nearest first (the peaks list is long). Typing searches peaks, passes and
-        // My places too: ski areas first, then names that start with the word, then the nearest (so same-name rows sort by distance).
-        if (query.isBlank()) resorts.filter { it.kind == SpotKind.SKI_AREA }.sortedBy(km)
+        // Nothing typed: ski areas and sled areas, nearest first (the peaks list is long). Typing searches peaks, passes and
+        // My places too: ski areas, then sled areas and My places, then peaks and passes; within that names that start with
+        // the word, then the nearest (so same-name rows sort by distance).
+        if (query.isBlank()) resorts.filter { it.kind == SpotKind.SKI_AREA || it.kind == SpotKind.AREA }.sortedBy(km)
         else {
             val first = query.trim().lowercase().substringBefore(' ')
             Resorts.match(mine + resorts, query, limit = 200).sortedWith(
-                compareBy<Resort>({ if (it.kind == SpotKind.SKI_AREA) 0 else 1 }, { if (it.name.lowercase().startsWith(first)) 0 else 1 }, km),
+                compareBy<Resort>({ when (it.kind) { SpotKind.SKI_AREA -> 0; SpotKind.AREA, SpotKind.PIN -> 1; else -> 2 } }, { if (it.name.lowercase().startsWith(first)) 0 else 1 }, km),
             ).take(30)
         }
     }
@@ -110,7 +111,7 @@ fun ResortSearchOverlay(resorts: List<Resort>, onPick: (Resort) -> Unit, onClose
             when (val s = step) {
                 Step.List -> {
                     LaunchedEffect(Unit) { focus.requestFocus() }
-                    Field(query, { query = it }, "Search ski areas, peaks, passes and my places", Modifier.focusRequester(focus))
+                    Field(query, { query = it }, "Search ski areas, sled areas, peaks and my places", Modifier.focusRequester(focus))
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (query.isBlank()) {
                             item {
