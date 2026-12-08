@@ -270,8 +270,12 @@ internal fun buildTiles(d: Mountain): List<GraphTile> {
         LineChart(t, n, listOf(Line("Freezing level", Mint, mp(h.freezing, Units::len))), big, fill = true, suffix = " ${Units.lenUnit}",
             refs = d.bands.mapIndexedNotNull { i, b -> b.elevationM?.let { Ref(Units.len(it.toDouble()), bandColors[i.coerceAtMost(2)]) } })
     }
-    tiles += GraphTile(if (single) "Wind" else "Summit wind", listOf("Wind ${compass(d.bands.first().windDir)}" to Sky, "Gusts" to Warm, "70" to Rose), " (${Units.speedUnit})") { big ->
-        LineChart(t, n, listOf(Line("Wind", Sky, mp(h.wind, Units::speed)), Line("Gusts", Warm, mp(h.gust, Units::speed))), big, zeroBase = true, refs = listOf(Ref(Units.speed(70.0), Rose)), suffix = " ${Units.speedUnit}", nowLabelSmall = true)
+    // The dashed 70 km/h line is the lift limit: ski areas only. Other places get the plain wind and gusts.
+    val lifts = d.resort.controlled
+    tiles += GraphTile(if (single) "Wind" else "${d.resort.bandLabels.first} wind",
+        listOf("Wind ${compass(d.bands.first().windDir)}" to Sky, "Gusts" to Warm) + (if (lifts) listOf("70" to Rose) else emptyList()), " (${Units.speedUnit})") { big ->
+        LineChart(t, n, listOf(Line("Wind", Sky, mp(h.wind, Units::speed)), Line("Gusts", Warm, mp(h.gust, Units::speed))), big, zeroBase = true,
+            refs = if (lifts) listOf(Ref(Units.speed(70.0), Rose)) else emptyList(), suffix = " ${Units.speedUnit}", nowLabelSmall = true)
     }
     tiles += GraphTile("Feels like", listOf("Air" to Sky, "Feels" to Violet), " ($tu)") { big ->
         LineChart(t, n, listOf(Line("Air", Sky, cv(h.temp.first())), Line("Feels", Violet, cv(h.feels))), big, suffix = "°")
@@ -290,9 +294,9 @@ internal fun buildTiles(d: Mountain): List<GraphTile> {
 internal fun UnitToggle(title: String, modifier: Modifier = Modifier) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val u = Units
-    val c: Quad? = when (title) {
+    val c: Quad? = when (if (title.endsWith(" wind")) "Wind" else title) {
         "Temperature", "Feels like", "Highs and lows" -> Quad("°C", "°F", u.fahrenheit) { u.setTemp(ctx, it) }
-        "Summit wind", "Wind" -> Quad("km/h", "mph", u.mph) { u.setWind(ctx, it) }
+        "Wind" -> Quad("km/h", "mph", u.mph) { u.setWind(ctx, it) }
         "Snow, 10 days", "Snow by hour", "Snow depth" -> Quad("cm", "in", u.inches) { u.setSnow(ctx, it) }
         "Freezing level" -> Quad("m", "ft", u.feet) { u.setHeight(ctx, it) }
         "Pressure" -> Quad("kPa", "inHg", u.inHg) { u.setPressure(ctx, it) }

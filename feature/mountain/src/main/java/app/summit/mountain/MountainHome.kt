@@ -118,7 +118,9 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
     ResortStore.init(ctx, resorts)
     val place = SharedPlace.place
     val pinned = ResortStore.pinned
-    val resort = remember(place, pinned, resorts) { pinned ?: ResortStore.nearest(resorts, place) }
+    val found = remember(place, pinned, resorts) { pinned ?: ResortStore.nearest(resorts, place) }
+    // Developer: show the place as another kind (peak, pin...) to check the facts-only wording.
+    val resort = found?.let { if (DevOptions.spotKind >= 0) it.copy(kind = app.summit.weather.SpotKind.entries[DevOptions.spotKind]) else it }
     // Lit only while the place follows the phone AND the resort shown is the one nearest to it (a resort picked by hand turns it off).
     val gpsOn = SharedPlace.following && (pinned == null || pinned.name == ResortStore.nearest(resorts, place)?.name)
     var searching by remember { mutableStateOf(false) }
@@ -234,7 +236,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
                         val hr = d.hourly
                         GlassCard(hz, small, "Humidity", 9) { Stat(hr.now(hr.humidity)?.let { "${it.roundToInt()}" } ?: "-", " %", "Relative") }
                         GlassCard(hz, small, "Cloud cover", 11) { Stat(hr.now(hr.cloud)?.let { "${it.roundToInt()}" } ?: "-", " %", "Of the sky") }
-                        GlassCard(hz, small, "Peak gust, 24 h", 12) { Stat(hr.peak(hr.gust)?.let { "${app.summit.core.Units.speed(it).roundToInt()}" } ?: "-", " ${app.summit.core.Units.speedUnit}", "At the summit") }
+                        GlassCard(hz, small, "Peak gust, 24 h", 12) { Stat(hr.peak(hr.gust)?.let { "${app.summit.core.Units.speed(it).roundToInt()}" } ?: "-", " ${app.summit.core.Units.speedUnit}", d.resort.bandLabels.first.let { if (d.resort.controlled) "At the summit" else "At $it height".replace("At Top height", "At the top") }) }
                         GlassCard(hz, small, "Today", 13) {
                             val td = d.days.firstOrNull { it.isToday }
                             Stat(td?.let { deg(it.hiC) } ?: "-", "", td?.let { "Low ${deg(it.loC)}" } ?: "")
@@ -324,8 +326,8 @@ private fun freezingNote(f: Int?, d: Mountain): String {
     val hi = d.resort.hi
     return when {
         f == null -> "Not available"
-        lo != null && f < lo -> "Below the base: snow all the way"
-        hi != null && f > hi -> "Above the summit: rain possible"
+        lo != null && f < lo -> if (d.resort.controlled) "Below the base: snow all the way" else "Below ${d.resort.bandLabels.third.lowercase()} height"
+        hi != null && f > hi -> if (d.resort.controlled) "Above the summit: rain possible" else "Above ${d.resort.bandLabels.first.lowercase()} height"
         lo != null && hi != null -> "On the mountain, ${(f - lo) * 100 / max(1, hi - lo)}% of the way up"
         else -> "Where rain turns to snow"
     }

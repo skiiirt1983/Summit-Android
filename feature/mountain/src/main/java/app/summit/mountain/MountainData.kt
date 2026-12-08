@@ -125,7 +125,7 @@ object MountainRepository {
             days = days,
             light = light,
             fall = snowFall(midCode),
-            heads = { buildHeads(levels.map { it.second }, answers, idx, dayTime("sunrise"), dayTime("sunset")) },
+            heads = { buildHeads(levels.map { it.second }, answers, idx, dayTime("sunrise"), dayTime("sunset"), r.controlled, r.bandLabels) },
             hourly = hourlySeries,
         )
     }

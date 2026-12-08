@@ -47,11 +47,15 @@ private val hourFmt = DateTimeFormatter.ofPattern("h a", Locale.US)
 private val clockFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 
 /**
- * What a skier should know about the next 24 hours: where rain could fall (the freezing level against the three heights),
- * gusts that could hold the lifts (70 km/h), the freezing level's range and the sun. [elevations] are summit first.
+ * The next 24 hours: where rain could fall (the freezing level against the three heights), the strongest gusts,
+ * the freezing level's range and the sun. [elevations] are top first; [labels] name them (top, mid, bottom).
+ *
+ * [controlled] is true only for ski areas. They may get advice ("lifts could be held", a warning colour). Every other
+ * place (peaks, passes, the user's own pins) gets weather facts only: no advice, no warning colour. Keep it that way.
  */
 internal fun buildHeads(
     elevations: List<Int?>, answers: List<JSONObject>, idx: Int, sunrise: LocalDateTime?, sunset: LocalDateTime?,
+    controlled: Boolean, labels: Triple<String, String, String>,
 ): List<HeadsLine> {
     val mid = answers[answers.size / 2].getJSONObject("hourly")
     val times = mid.getJSONArray("time")
@@ -79,17 +83,23 @@ internal fun buildHeads(
     }
     val lines = ArrayList<HeadsLine>()
     if (firstRain >= 0) {
-        val where = if (elevations.size == 1) "here" else listOf("at the base", "up to mid-mountain", "up to the summit")[(reach - 1).coerceIn(0, 2)]
+        val heights = if (controlled) listOf("at the base", "up to mid-mountain", "up to the summit")
+        else listOf("at ${labels.third.lowercase()} height", "up to ${labels.second.lowercase()} height", "up to ${labels.first.lowercase()} height")
+        val where = if (elevations.size == 1) "here" else heights[(reach - 1).coerceIn(0, 2)]
         lines += HeadsLine("Rain possible $where, first ${whenText(firstRain)}", 1)
-    } else lines += HeadsLine("No rain expected on the mountain", 0)
+    } else lines += HeadsLine(if (controlled) "No rain expected on the mountain" else "No rain in the forecast", 0)
 
     val gusts = answers.first().getJSONObject("hourly").optJSONArray("wind_gusts_10m")
     if (gusts != null) {
         var best = 0.0
         var bestAt = idx
         for (i in idx until minOf(end, gusts.length())) if (gusts.optDouble(i, 0.0) > best) { best = gusts.optDouble(i, 0.0); bestAt = i }
-        lines += if (best >= 70) HeadsLine("Gusts to ${app.summit.core.Units.speed(best).roundToInt()}\u00A0${app.summit.core.Units.speedUnit} ${whenText(bestAt)}: lifts could be held", 2)
-        else HeadsLine("Summit gusts up to ${app.summit.core.Units.speed(best).roundToInt()}\u00A0${app.summit.core.Units.speedUnit}", 0)
+        val speed = "${app.summit.core.Units.speed(best).roundToInt()}\u00A0${app.summit.core.Units.speedUnit}"
+        lines += when {
+            controlled && best >= 70 -> HeadsLine("Gusts to $speed ${whenText(bestAt)}: lifts could be held", 2)
+            best >= 70 -> HeadsLine("${labels.first} gusts to $speed ${whenText(bestAt)}", 0)
+            else -> HeadsLine("${labels.first} gusts up to $speed", 0)
+        }
     }
     if (lo <= hi) lines += HeadsLine("Freezing level ${app.summit.core.Units.len(lo).roundToInt()} ${app.summit.core.Units.lenUnit} to ${app.summit.core.Units.len(hi).roundToInt()} ${app.summit.core.Units.lenUnit}", 0)
     if (sunrise != null) lines += HeadsLine("Sunrise ${sunrise.format(clockFmt)}", 3)

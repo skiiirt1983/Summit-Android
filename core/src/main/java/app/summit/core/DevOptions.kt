@@ -22,11 +22,14 @@ object DevOptions {
     /** Mountain shape: -1 follows the resort, 0..5 forces one of the six. */
     var kind by mutableIntStateOf(-1)
 
+    /** Place kind: -1 as it is, 0..4 forces SpotKind (ski area, peak, pass, area, my place) to check the wording. */
+    var spotKind by mutableIntStateOf(-1)
+
     /** True while every sky is being shown in turn. */
     var cycling by mutableStateOf(false)
 
     /** Bumped to make the pages fetch fresh data now. */
     var reloadTick by mutableIntStateOf(0)
 
-    fun reset() { kind = -1; cycling = false; light = "auto"; weather = "auto"; fall = -1 }
+    fun reset() { kind = -1; cycling = false; light = "auto"; weather = "auto"; fall = -1; spotKind = -1 }
 }

@@ -253,6 +253,9 @@ private fun DeveloperBlock() {
         Text("Mountain shape", color = Ice.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp))
         val kinds = listOf("auto", "1", "2", "3", "4", "5", "6")
         Chips(kinds, kinds[DevOptions.kind + 1]) { DevOptions.kind = kinds.indexOf(it) - 1 }
+        Text("Place kind (wording check)", color = Ice.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        val spots = listOf("auto", "ski", "peak", "pass", "area", "pin")
+        Chips(spots, spots[DevOptions.spotKind + 1]) { DevOptions.spotKind = spots.indexOf(it) - 1 }
         SettingsRow("Simulate: location not found", "Shows the amber warning on the Mountain page", {
             SharedPlace.problem = "Can't find your location. Is location switched on?"
         })
