@@ -89,7 +89,7 @@ fun SettingsOverlay(
             if (devOpen) DeveloperBlock()
             Text(
                 "Weather: Open-Meteo.com (CC BY 4.0). Ski areas: OpenSkiMap / OpenStreetMap contributors (ODbL). " +
-                    "Peaks, passes and sled areas: OpenStreetMap contributors (ODbL). Heights: Terrain Tiles (Mapzen, AWS Open Data: SRTM, GMTED, NRCan CDEM).",
+                    "Peaks, passes and sled areas: OpenStreetMap contributors (ODbL). Sled areas: contains information licensed under the Open Government Licence - British Columbia. Heights: Terrain Tiles (Mapzen, AWS Open Data: SRTM, GMTED, NRCan CDEM).",
                 color = Ice.Pale.copy(alpha = 0.6f), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
             )
         }

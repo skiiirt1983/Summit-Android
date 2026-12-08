@@ -7,6 +7,8 @@ into one area, named after its snowmobile trails / club / cabin. Heights come fr
 (terrarium, zoom 10, about 100 m a pixel), lowest trail point = staging, highest = summit. Never the Open-Meteo Elevation API.
 
 Run:  python -I tools/make_sled_areas.py [cache_dir]      (cache defaults to tools/.cache, shared with make_spots.py)
+Also BC government data (Open Government Licence - BC): Recreation Sites and Trails snowmobile trails and the open
+snowmobile management areas (closures left out); these win over OSM areas within 10 km.
 Output rows: {"n","r","lat","lon","lo","hi","k":"area"} like spots.json.
 """
 import json
@@ -294,6 +296,95 @@ for r in rows:
     kept.append(r)
 for r in kept:
     r.pop("_km")
+
+
+# ---- 6. BC government data (Open Government Licence - British Columbia), preferred over OSM where both have an area -----
+# Recreation Sites and Trails BC trails whose activities include snowmobiling, and the snowmobile management areas that
+# are open (the ~150 legal closures for caribou are left out: never list closed land as a place to go).
+WFS = "https://openmaps.gov.bc.ca/geo/pub/wfs?"
+
+
+def bc_layer(key, layer, cql=None):
+    f = cache / f"bc_{key}.json"
+    if not f.exists():
+        q = {"service": "WFS", "version": "2.0.0", "request": "GetFeature", "typeName": "pub:" + layer,
+             "outputFormat": "application/json", "srsName": "EPSG:4326", "count": "5000"}
+        if cql:
+            q["CQL_FILTER"] = cql
+        with urllib.request.urlopen(urllib.request.Request(WFS + urllib.parse.urlencode(q), headers=UA), timeout=300) as r:
+            f.write_bytes(r.read())
+    return json.loads(f.read_text(encoding="utf-8"))["features"]
+
+
+def geo_lines(g):
+    if not g:
+        return []
+    t, c = g["type"], g["coordinates"]
+    if t == "LineString": return [c]
+    if t == "MultiLineString": return c
+    if t == "Polygon": return c
+    if t == "MultiPolygon": return [ring for poly in c for ring in poly]
+    if t == "Point": return [[c]]
+    return []
+
+
+def grid_inside(rings, step_km=0.5):
+    """Sample points inside a polygon (even-odd rule on all rings), for the heights of an open riding area."""
+    lons = [q[0] for r in rings for q in r]; lats = [q[1] for r in rings for q in r]
+    dy = step_km / 111.32; dx = step_km / (111.32 * math.cos(math.radians(sum(lats) / len(lats))))
+    out, y = [], min(lats)
+    while y <= max(lats):
+        x = min(lons)
+        while x <= max(lons):
+            inside = False
+            for r in rings:
+                for (x1, y1), (x2, y2) in zip(r, r[1:]):
+                    if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+                        inside = not inside
+            if inside: out.append((y, x))
+            x += dx
+        y += dy
+    return out
+
+
+def tidy(n):
+    n = re.sub(r"\s+", " ", n).strip()
+    n = re.sub(r"\bSMA\b", "", n).strip()
+    n = n.replace("Recreation Management Strategy", "").replace(" / Matthew Creek", "").strip(" -/")
+    if n.lower().startswith("cranbrook west"):
+        n = "Cranbrook West"
+    n = re.sub(r"\bMtn\b\.?", "Mountain", n)
+    return re.sub(r"\s+", " ", n).strip()
+
+
+groups = defaultdict(list)  # name -> list of (lat, lon) sample points
+act = " OR ".join(f"ACTIVITY_DESC{i} ILIKE '%snowmobil%'" for i in range(1, 11))
+for f in bc_layer("rec_trails", "WHSE_FOREST_TENURE.FTEN_REC_TRAILS_SVW", act):
+    pr = f["properties"]
+    if pr.get("RETIREMENT_DATE"): continue
+    for line in geo_lines(f["geometry"]):
+        groups[tidy(pr["PROJECT_NAME"])] += densify([(q[1], q[0]) for q in line])
+for f in bc_layer("sled_areas", "WHSE_WILDLIFE_INVENTORY.AMA_SNOWMOBILE_MGMT_AREAS_SP"):
+    pr = f["properties"]
+    if pr["AREA_USE"] == "Legal Closure" or "Closed" in (pr["AREA_MANAGEMENT_CLASS"] or "") or pr.get("AREA_POLYGON_RETIRED_DATE"):
+        continue
+    rings = geo_lines(f["geometry"])
+    groups[tidy(pr["SNOWMOBILE_AREA_NAME"])] += [(q[1], q[0]) for r in rings for q in r] + grid_inside(rings)
+bc_rows = []
+for name, pts in groups.items():
+    lats = [q[0] for q in pts]; lons = [q[1] for q in pts]
+    if km((min(lats), min(lons)), (max(lats), max(lons))) > MAX_SPAN_KM:
+        print("  BC too big:", name); continue
+    sample = pts if len(pts) <= 4000 else pts[:: len(pts) // 4000 + 1]
+    hs = [h for h in (height(*q) for q in sample) if h > -50]
+    if not hs: continue
+    lo, hi = round(min(hs)), round(max(hs))
+    bc_rows.append({"n": name, "r": "BC", "lat": round(sum(lats) / len(lats), 4), "lon": round(sum(lons) / len(lons), 4),
+                    "lo": lo if hi - lo >= 50 else None, "hi": hi, "k": "area"})
+print(len(bc_rows), "areas from BC government data")
+osm_kept = [r for r in kept if not any(km((r["lat"], r["lon"]), (b["lat"], b["lon"])) < 10 for b in bc_rows)]
+print(len(kept) - len(osm_kept), "OSM areas replaced by BC ones within 10 km")
+kept = bc_rows + osm_kept
 kept.sort(key=lambda r: r["n"].lower())
 OUT.write_text(json.dumps(kept, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(len(kept), "sled areas;", dict(dropped))
