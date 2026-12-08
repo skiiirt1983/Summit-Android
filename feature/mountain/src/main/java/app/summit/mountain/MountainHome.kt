@@ -133,6 +133,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
     var data by remember { mutableStateOf<Mountain?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var fails by remember { mutableStateOf(0) }
+    var updatedAt by remember { mutableStateOf(0L) }
     val hz = rememberAuroraState()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -161,15 +162,25 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
     val pull = app.summit.core.rememberPullRefresh { tick++ }
     LaunchedEffect(resort, DevOptions.reloadTick, tick) {
         val r = resort ?: return@LaunchedEffect
+        // Saved reading for this exact place (name, kind, position): shown at once, replaced when fresh data comes.
+        val key = "${r.kind}|${r.name}|${r.lat},${r.lon}|${r.lo},${r.hi}"
+        if (data?.resort != r) {
+            app.summit.core.LastReading.load(ctx, "mountain", key)?.let { (bodies, at) ->
+                runCatching { MountainRepository.build(r, bodies) }.getOrNull()?.let { data = it; updatedAt = at }
+            }
+        }
         while (true) {
             try {
-                data = MountainRepository.load(r)
+                val bodies = MountainRepository.fetchAll(r)
+                data = MountainRepository.build(r, bodies)
+                app.summit.core.LastReading.save(ctx, "mountain", key, bodies)
+                updatedAt = System.currentTimeMillis()
                 error = null; fails = 0
                 delay(15 * 60_000L)
             } catch (e: Exception) {
                 error = e.message ?: "No connection"
                 fails++
-                delay(if (fails < 2) 4_000L else 30_000L)
+                delay(app.summit.core.WeatherGuard.retryDelay(fails))
             }
         }
     }
@@ -180,9 +191,11 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
         val d = data
         if (d == null) {
             Text(
-                if (resort != null && fails >= 2) "Can't reach the weather service.\n$error\nRetrying..." else "",
+                if (resort != null && app.summit.core.WeatherGuard.busy) "The weather service is busy (too many requests).\nTrying again at ${app.summit.core.WeatherGuard.retryAtText()}."
+                else if (resort != null && fails >= 2) "Can't reach the weather service.\n$error\nRetrying..." else "",
                 color = Ice.Pale, fontSize = 16.sp,
-                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),
+                // End padding keeps the message clear of the cog and the C/F button.
+                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 24.dp, top = 24.dp, bottom = 24.dp, end = 90.dp),
             )
         } else {
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -212,7 +225,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
                         }
                         val range = if (d.resort.lo != null && d.resort.hi != null) "${app.summit.core.Units.len(d.resort.lo!!.toDouble()).roundToInt()} to ${app.summit.core.Units.len(d.resort.hi!!.toDouble()).roundToInt()} ${app.summit.core.Units.lenUnit}  -  " else ""
                         Text(range + describe(d.bands[d.bands.size / 2].code), color = Ice.Pale, fontSize = 16.sp)
-                        if (error != null && fails >= 2) Text("Offline - showing the last reading", color = Ice.Amber, fontSize = 12.sp)
+                        if (error != null && updatedAt > 0) Text("Last updated ${app.summit.core.LastReading.timeText(updatedAt)}", color = Ice.Amber, fontSize = 12.sp)
                     }
                     notice(d.resort, place, pinned != null, SharedPlace.following)?.let { Notice(it, onOpenSettings) }
 

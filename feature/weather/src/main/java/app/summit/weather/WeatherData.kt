@@ -40,7 +40,11 @@ private fun minutesOf(iso: String): Int {
 }
 
 object WeatherRepository {
-    suspend fun load(place: Place): Weather = withContext(Dispatchers.IO) {
+    suspend fun load(place: Place): Weather = parse(place, fetchBody(place))
+
+    /** The raw answer for [place] (kept on disk by the page as the last reading). */
+    suspend fun fetchBody(place: Place): String = withContext(Dispatchers.IO) {
+        app.summit.core.WeatherGuard.check()
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}" +
             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation," +
             "weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,uv_index" +
@@ -50,8 +54,9 @@ object WeatherRepository {
         conn.connectTimeout = 15_000
         conn.readTimeout = 15_000
         try {
+            app.summit.core.WeatherGuard.answered(conn.responseCode)
             if (conn.responseCode != 200) error("Weather service answered ${conn.responseCode}")
-            parse(place, conn.inputStream.bufferedReader().readText())
+            conn.inputStream.bufferedReader().readText()
         } finally {
             conn.disconnect()
         }

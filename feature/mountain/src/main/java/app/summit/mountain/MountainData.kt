@@ -65,13 +65,24 @@ object MountainRepository {
      * asked at base, middle and summit heights gives three different readings. The three
      * requests run side by side.
      */
-    suspend fun load(r: Resort): Mountain = coroutineScope {
+    private fun levels(r: Resort): List<Pair<String, Int?>> {
         val hi = r.hi
         val lo = r.lo
-        val levels: List<Pair<String, Int?>> =
-            if (hi != null && lo != null && hi > lo) r.bandLabels.let { (top, mid, low) -> listOf(top to hi, mid to (lo + hi) / 2, low to lo) }
-            else listOf("Resort" to null)
-        val answers = levels.map { (_, e) -> async(Dispatchers.IO) { fetch(r, e) } }.map { it.await() }
+        return if (hi != null && lo != null && hi > lo) r.bandLabels.let { (top, mid, low) -> listOf(top to hi, mid to (lo + hi) / 2, low to lo) }
+        else listOf("Resort" to null)
+    }
+
+    /** The raw answers, one per height (kept on disk by the page as the last reading). */
+    suspend fun fetchAll(r: Resort): List<String> = coroutineScope {
+        levels(r).map { (_, e) -> async(Dispatchers.IO) { fetch(r, e) } }.map { it.await() }
+    }
+
+    suspend fun load(r: Resort): Mountain = build(r, fetchAll(r))
+
+    /** Builds the page from answers, fresh or saved. */
+    fun build(r: Resort, bodies: List<String>): Mountain {
+        val levels = levels(r)
+        val answers = bodies.map { JSONObject(it) }
         val mid = answers[answers.size / 2]
         val bands = levels.mapIndexed { i, (label, e) -> band(label, e, answers[i]) }
         val hourly = mid.getJSONObject("hourly")
@@ -114,7 +125,7 @@ object MountainRepository {
             precipProb = ser(mid, "precipitation_probability"), visKm = ser(mid, "visibility", 0.001), depthCm = ser(mid, "snow_depth", 100.0),
         )
         val midCode = mid.getJSONObject("current").optInt("weather_code", 0)
-        Mountain(
+        return Mountain(
             resort = r,
             bands = bands,
             isDay = mid.getJSONObject("current").optInt("is_day", 1) == 1,
@@ -138,7 +149,8 @@ object MountainRepository {
         )
     }
 
-    private fun fetch(r: Resort, elevation: Int?): JSONObject {
+    private fun fetch(r: Resort, elevation: Int?): String {
+        app.summit.core.WeatherGuard.check()
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${r.lat}&longitude=${r.lon}" +
             (if (elevation != null) "&elevation=$elevation" else "") +
             "&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,weather_code,is_day" +
@@ -150,8 +162,9 @@ object MountainRepository {
         conn.connectTimeout = 15_000
         conn.readTimeout = 15_000
         try {
+            app.summit.core.WeatherGuard.answered(conn.responseCode)
             if (conn.responseCode != 200) error("Weather service answered ${conn.responseCode}")
-            return JSONObject(conn.inputStream.bufferedReader().readText())
+            return conn.inputStream.bufferedReader().readText()
         } finally {
             conn.disconnect()
         }

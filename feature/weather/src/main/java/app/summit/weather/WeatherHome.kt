@@ -68,21 +68,32 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
     var weather by remember { mutableStateOf<Weather?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var fails by remember { mutableStateOf(0) }
+    var updatedAt by remember { mutableStateOf(0L) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     val scroll = rememberScrollState()
     var tick by remember { mutableStateOf(0) }
     val pull = app.summit.core.rememberPullRefresh { tick++ }
     LaunchedEffect(place, tick) {
+        // The place is part of the key: a saved reading for somewhere else is not shown.
+        val key = "%.2f,%.2f".format(java.util.Locale.US, place.lat, place.lon)
+        if (weather == null || weather?.place != place.name) {
+            app.summit.core.LastReading.load(ctx, "weather", key)?.let { (bodies, at) ->
+                runCatching { WeatherRepository.parse(place, bodies[0]) }.getOrNull()?.let { weather = it; updatedAt = at }
+            }
+        }
         while (true) {
             try {
-                weather = WeatherRepository.load(place)
+                val body = WeatherRepository.fetchBody(place)
+                weather = WeatherRepository.parse(place, body)
+                app.summit.core.LastReading.save(ctx, "weather", key, listOf(body))
+                updatedAt = System.currentTimeMillis()
                 error = null; fails = 0
                 delay(15 * 60_000L)
             } catch (e: Exception) {
                 error = e.message ?: "No connection"
                 fails++
-                delay(if (fails < 2) 4_000L else 30_000L)
+                delay(app.summit.core.WeatherGuard.retryDelay(fails))
             }
         }
     }
@@ -92,9 +103,11 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
         val w = weather
         if (w == null) {
             Text(
-                if (fails >= 2) "Can't reach the weather service.\n$error\nRetrying..." else "",
+                if (app.summit.core.WeatherGuard.busy) "The weather service is busy (too many requests).\nTrying again at ${app.summit.core.WeatherGuard.retryAtText()}."
+                else if (fails >= 2) "Can't reach the weather service.\n$error\nRetrying..." else "",
                 color = Ice.Pale, fontSize = 16.sp,
-                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),
+                // End padding keeps the message clear of the cog and the C/F button.
+                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 24.dp, top = 24.dp, bottom = 24.dp, end = 90.dp),
             )
         } else {
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -120,13 +133,13 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
                             Row(Modifier.height(headerH), verticalAlignment = Alignment.CenterVertically) {
                                 Text(w.place, color = Ice.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = openSearch)
                                 Text("   ${describe(w.code)}", color = Ice.Pale, fontSize = 16.sp)
-                                if (error != null) Text("   Offline - last reading", color = Ice.Amber, fontSize = 12.sp)
+                                if (error != null && updatedAt > 0) Text("   Last updated ${app.summit.core.LastReading.timeText(updatedAt)}", color = Ice.Amber, fontSize = 12.sp)
                             }
                         } else {
                             Column(Modifier.height(headerH), verticalArrangement = Arrangement.Center) {
                                 Text(w.place, color = Ice.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = openSearch)
                                 Text(describe(w.code), color = Ice.Pale, fontSize = 16.sp)
-                                if (error != null) Text("Offline - showing the last reading", color = Ice.Amber, fontSize = 12.sp)
+                                if (error != null && updatedAt > 0) Text("Last updated ${app.summit.core.LastReading.timeText(updatedAt)}", color = Ice.Amber, fontSize = 12.sp)
                             }
                         }
                         FlowRow(
