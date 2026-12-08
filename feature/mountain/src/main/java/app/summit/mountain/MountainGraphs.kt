@@ -63,7 +63,20 @@ internal class GraphTile(val title: String, val legend: List<Pair<String, Color>
 @Composable
 internal fun GraphBody(t: GraphTile, big: Boolean) {
     Column(Modifier.fillMaxSize()) {
-        if (t.legend.isNotEmpty()) {
+        if (t.legend.isNotEmpty() && !big) {
+            // Small tiles: one line that shrinks its text to fit, so long names ("Staging") are never cut off.
+            val text = androidx.compose.ui.text.buildAnnotatedString {
+                t.legend.forEachIndexed { i, (name, c) ->
+                    if (i > 0) append("   ")
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = c)); append("● "); pop()
+                    append(name)
+                }
+            }
+            androidx.compose.foundation.text.BasicText(
+                text, Modifier.fillMaxWidth(), style = androidx.compose.ui.text.TextStyle(color = Ice.Pale, fontSize = 10.sp), maxLines = 1,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 10.sp, stepSize = 0.5.sp),
+            )
+        } else if (t.legend.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp)) {
                 t.legend.forEach { (name, c) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {

@@ -153,12 +153,11 @@ data class Resort(
     /** True only for ski areas: they may get recommendations. Everything else gets facts only. */
     val controlled: Boolean get() = kind == SpotKind.SKI_AREA
 
-    /** Names for the top, middle and bottom heights. */
+    /** Names for the top, middle and bottom heights. Paul: "Summit" for every top (a peak implies a shape). */
     val bandLabels: Triple<String, String, String>
         get() = when (kind) {
-            SpotKind.SKI_AREA -> Triple("Summit", "Mid", "Base")
-            SpotKind.PIN, SpotKind.AREA -> Triple("Alpine", "Mid", "Staging")
-            SpotKind.PEAK, SpotKind.PASS -> Triple("Top", "Mid", "Base")
+            SpotKind.PIN, SpotKind.AREA -> Triple("Summit", "Mid", "Staging")
+            else -> Triple("Summit", "Mid", "Base")
         }
 
     fun hit(): PlaceHit {

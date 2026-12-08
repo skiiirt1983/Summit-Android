@@ -236,7 +236,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
                         val hr = d.hourly
                         GlassCard(hz, small, "Humidity", 9) { Stat(hr.now(hr.humidity)?.let { "${it.roundToInt()}" } ?: "-", " %", "Relative") }
                         GlassCard(hz, small, "Cloud cover", 11) { Stat(hr.now(hr.cloud)?.let { "${it.roundToInt()}" } ?: "-", " %", "Of the sky") }
-                        GlassCard(hz, small, "Peak gust, 24 h", 12) { Stat(hr.peak(hr.gust)?.let { "${app.summit.core.Units.speed(it).roundToInt()}" } ?: "-", " ${app.summit.core.Units.speedUnit}", d.resort.bandLabels.first.let { if (d.resort.controlled) "At the summit" else "At $it height".replace("At Top height", "At the top") }) }
+                        GlassCard(hz, small, "Peak gust, 24 h", 12) { Stat(hr.peak(hr.gust)?.let { "${app.summit.core.Units.speed(it).roundToInt()}" } ?: "-", " ${app.summit.core.Units.speedUnit}", "At the summit") }
                         GlassCard(hz, small, "Today", 13) {
                             val td = d.days.firstOrNull { it.isToday }
                             Stat(td?.let { deg(it.hiC) } ?: "-", "", td?.let { "Low ${deg(it.loC)}" } ?: "")
