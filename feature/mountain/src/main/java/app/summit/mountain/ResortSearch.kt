@@ -122,7 +122,7 @@ fun ResortSearchOverlay(resorts: List<Resort>, onPick: (Resort) -> Unit, onClose
                             }
                             if (mine.isNotEmpty()) item { Heading("My places") }
                             items(mine) { r -> PlaceRow(r, here, onEdit = { step = Step.Edit(Place(r.name, r.lat, r.lon), r) }) { onPick(r) } }
-                            item { Heading("Ski areas") }
+                            item { Heading("Ski and sled areas") }
                         }
                         items(shown) { r ->
                             PlaceRow(r, here, onEdit = if (r.kind == SpotKind.PIN) ({ step = Step.Edit(Place(r.name, r.lat, r.lon), r) }) else null) { onPick(r) }
