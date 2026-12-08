@@ -90,6 +90,8 @@ object Updater {
                     newer(best.version, mine) -> best
                     else -> State.UpToDate(best.version)
                 }
+            } catch (e: NetBusy) {
+                State.Failed("GitHub asked us to slow down. Try again after ${GitHubGuard.retryAtText()}.")
             } catch (e: Exception) {
                 State.Failed("Can't reach GitHub. Check the connection and try again.")
             }
@@ -132,12 +134,14 @@ object Updater {
     }
 
     private fun latestRelease(): State.Available? {
+        GitHubGuard.check()
         val c = (URL("https://api.github.com/repos/$REPO/releases?per_page=20").openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000; readTimeout = 15_000
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("User-Agent", "Summit-Android-app")
         }
         try {
+            GitHubGuard.answered(c.responseCode, rateLimited = c.responseCode == 403 && c.getHeaderField("X-RateLimit-Remaining") == "0")
             if (c.responseCode != 200) throw IllegalStateException("HTTP ${c.responseCode}")
             val arr = JSONArray(c.inputStream.bufferedReader().readText())
             var best: State.Available? = null
@@ -160,11 +164,13 @@ object Updater {
     }
 
     private fun download(u: State.Available, file: File) {
+        GitHubGuard.check()
         val c = (URL(u.url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000; readTimeout = 30_000; instanceFollowRedirects = true
             setRequestProperty("User-Agent", "Summit-Android-app")
         }
         try {
+            GitHubGuard.answered(c.responseCode)
             if (c.responseCode != 200) throw IllegalStateException("HTTP ${c.responseCode}")
             val total = c.contentLengthLong.takeIf { it > 0 } ?: u.size
             var done = 0L

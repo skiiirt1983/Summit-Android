@@ -80,7 +80,7 @@ private fun Summit() {
     val ctx = LocalContext.current
     val pager = rememberPagerState(initialPage = 1) { 3 }
     Units.init(ctx)
-    app.summit.core.WeatherGuard.init(ctx)
+    app.summit.core.NetGuard.initAll(ctx)
     androidx.compose.runtime.LaunchedEffect(Unit) { app.summit.core.Updater.autoCheck(ctx) }
     val location = rememberLocationController()
     val resorts = remember { Resorts.load(ctx) }

@@ -63,10 +63,12 @@ object PlaceSearch {
     suspend fun search(query: String): List<PlaceHit> = withContext(Dispatchers.IO) {
         val q = URLEncoder.encode(query.trim(), "UTF-8")
         val url = "https://geocoding-api.open-meteo.com/v1/search?name=$q&count=8&language=en&format=json"
+        app.summit.core.WeatherGuard.check()  // same company and address limit as the forecast
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 10_000
         conn.readTimeout = 10_000
         try {
+            app.summit.core.WeatherGuard.answered(conn.responseCode)
             if (conn.responseCode != 200) error("Search answered ${conn.responseCode}")
             parse(conn.inputStream.bufferedReader().readText())
         } finally {
@@ -221,6 +223,8 @@ fun PlaceSearchOverlay(onPick: (Place) -> Unit, onMyLocation: () -> Unit, onClos
         try {
             hits = PlaceSearch.search(query)
             note = if (hits.isEmpty()) "Nothing found" else ""
+        } catch (e: app.summit.core.NetBusy) {
+            hits = emptyList(); note = "Search is paused to go easy on the service. Try again after ${app.summit.core.WeatherGuard.retryAtText()}."
         } catch (e: Exception) {
             hits = emptyList(); note = "Can't reach the search service"
         }

@@ -82,6 +82,11 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
                 runCatching { WeatherRepository.parse(place, bodies[0]) }.getOrNull()?.let { weather = it; updatedAt = at }
             }
         }
+        // A reading younger than 10 minutes (1 minute after a pull to refresh) is not fetched again: swiping
+        // between pages rebuilds this page, and that alone must never cause a request.
+        val age = System.currentTimeMillis() - updatedAt
+        val freshFor = if (tick > 0) 60_000L else 10 * 60_000L
+        if (weather != null && updatedAt > 0 && age < freshFor) delay(15 * 60_000L - age)
         while (true) {
             try {
                 val body = WeatherRepository.fetchBody(place)

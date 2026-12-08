@@ -43,15 +43,36 @@ object RadarData {
         return px.any { (it ushr 24) > 8 }
     }
 
-    private fun get(url: String): ByteArray? {
+    /** One picture or document. [guard] can refuse (throws NetBusy) and is told every answer. */
+    private fun get(url: String, guard: app.summit.core.NetGuard): ByteArray? {
+        guard.check()
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000; c.readTimeout = 20_000
-        return try { if (c.responseCode == 200) c.inputStream.use { it.readBytes() } else null } catch (e: Exception) { null } finally { c.disconnect() }
+        return try {
+            val code = c.responseCode
+            guard.answered(code)
+            if (code == 200) c.inputStream.use { it.readBytes() } else null
+        } catch (e: app.summit.core.NetBusy) { throw e } catch (e: Exception) { null } finally { c.disconnect() }
     }
+
+    // The last loop and terrain, kept here so they outlive the page (the pager drops pages that are off screen).
+    @Volatile private var lastSet: RadarSet? = null
+    @Volatile private var lastSetAt = 0L
+    @Volatile private var lastTerrain: Terrain? = null
+
+    /** The last loop for this place and range if it is younger than [maxAgeMs]. */
+    fun recent(lat: Double, lon: Double, rangeKm: Int, maxAgeMs: Long): RadarSet? =
+        lastSet?.takeIf { it.lat == lat && it.lon == lon && it.rangeKm == rangeKm && System.currentTimeMillis() - lastSetAt < maxAgeMs }
+
+    fun recentTerrain(lat: Double, lon: Double, rangeKm: Int): Terrain? =
+        lastTerrain?.takeIf { it.lat == lat && it.lon == lon && it.rangeKm == rangeKm }
+
+    /** How old the kept loop is, in ms (a big number if there is none). */
+    fun ageMs(): Long = if (lastSet == null) Long.MAX_VALUE else System.currentTimeMillis() - lastSetAt
 
     /** The newest observed time the service has (rounded to its 6 minute steps), from the layer's capabilities. */
     private fun latest(): Instant? {
-        val xml = get("$GEOMET?service=WMS&version=1.3.0&request=GetCapabilities&layer=RADAR_1KM_RRAI")?.toString(Charsets.UTF_8) ?: return null
+        val xml = get("$GEOMET?service=WMS&version=1.3.0&request=GetCapabilities&layer=RADAR_1KM_RRAI", app.summit.core.RadarGuard)?.toString(Charsets.UTF_8) ?: return null
         val m = Regex("""<Dimension name="time"[^>]*default="([^"]+)"""").find(xml) ?: return null
         return runCatching { Instant.parse(m.groupValues[1]) }.getOrNull()
     }
@@ -73,8 +94,8 @@ object RadarData {
         val b = box(lat, lon, rangeKm)
         // GIBS 1.1.1 order is lon,lat
         get("$GIBS?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=BlueMarble_ShadedRelief,Coastlines_15m&STYLES=&SRS=EPSG:4326" +
-            "&BBOX=${b[1]},${b[0]},${b[3]},${b[2]}&WIDTH=640&HEIGHT=640&FORMAT=image/jpeg")
-            ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.let { Terrain(lat, lon, rangeKm, it) }
+            "&BBOX=${b[1]},${b[0]},${b[3]},${b[2]}&WIDTH=640&HEIGHT=640&FORMAT=image/jpeg", app.summit.core.TerrainGuard)
+            ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.let { Terrain(lat, lon, rangeKm, it) }?.also { lastTerrain = it }
     }
 
     suspend fun load(lat: Double, lon: Double, rangeKm: Int): RadarSet? = withContext(Dispatchers.IO) {
@@ -88,15 +109,15 @@ object RadarData {
                     val future = k > 0
                     val rainLayer = if (future) "Radar_1km_RainPrecipRate-Extrapolation" else "RADAR_1KM_RRAI"
                     val snowLayer = if (future) "Radar_1km_SnowPrecipRate-Extrapolation" else "RADAR_1KM_RSNO"
-                    val r = pool.withPermit { get(layerUrl(rainLayer, b, t)) }
-                    val s = pool.withPermit { get(layerUrl(snowLayer, b, t)) }
+                    val r = pool.withPermit { get(layerUrl(rainLayer, b, t), app.summit.core.RadarGuard) }
+                    val s = pool.withPermit { get(layerUrl(snowLayer, b, t), app.summit.core.RadarGuard) }
                     val rb = r?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
                     val sb = s?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
                     RadarFrame(t, future, rb, sb, !hasPixels(rb) && !hasPixels(sb))
                 }
             }
             val frames = jobs.map { it.await() }
-            RadarSet(frames, latest, lat, lon, rangeKm)
+            RadarSet(frames, latest, lat, lon, rangeKm).also { lastSet = it; lastSetAt = System.currentTimeMillis() }
         }
     }
 }

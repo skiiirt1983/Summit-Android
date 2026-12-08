@@ -254,6 +254,14 @@ private fun DeveloperBlock() {
         Text("Mountain shape", color = Ice.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp))
         val kinds = listOf("auto", "1", "2", "3", "4", "5", "6")
         Chips(kinds, kinds[DevOptions.kind + 1]) { DevOptions.kind = kinds.indexOf(it) - 1 }
+        // Requests per server, so over-asking is easy to spot. Read when the block is drawn; reopen Settings to update.
+        Column(Modifier.padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Requests sent", color = Ice.White, fontSize = 14.sp)
+            listOf("Open-Meteo" to app.summit.core.WeatherGuard, "Radar (GeoMet)" to app.summit.core.RadarGuard,
+                "Terrain (NASA)" to app.summit.core.TerrainGuard, "GitHub" to app.summit.core.GitHubGuard).forEach { (name, g) ->
+                Text("$name: ${g.stats()}", color = Ice.Pale, fontSize = 12.sp)
+            }
+        }
         Text("Place kind (wording check)", color = Ice.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp))
         val spots = listOf("auto", "ski", "peak", "pass", "area", "pin")
         Chips(spots, spots[DevOptions.spotKind + 1]) { DevOptions.spotKind = spots.indexOf(it) - 1 }

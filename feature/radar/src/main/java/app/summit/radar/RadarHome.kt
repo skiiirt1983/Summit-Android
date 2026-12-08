@@ -87,8 +87,8 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
     var range by remember { mutableIntStateOf(loadRange(ctx)) }
     var terrainOn by remember { mutableStateOf(loadFlag(ctx, "terrain")) }
     var ringsOn by remember { mutableStateOf(loadFlag(ctx, "rings")) }
-    var set by remember { mutableStateOf<RadarSet?>(null) }
-    var terrain by remember { mutableStateOf<Terrain?>(null) }
+    var set by remember { mutableStateOf(RadarData.recent(place.lat, place.lon, loadRange(ctx), 60 * 60_000L)) }
+    var terrain by remember { mutableStateOf(RadarData.recentTerrain(place.lat, place.lon, loadRange(ctx))) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var idx by remember { mutableIntStateOf(0) }
@@ -101,18 +101,26 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
 
     LaunchedEffect(place.lat, place.lon, range, active) {
         if (!active) return@LaunchedEffect
+        var fails = 0
+        // A loop fetched less than 6 minutes ago (before swiping away and back) is reused, not fetched again.
+        RadarData.recent(place.lat, place.lon, range, 6 * 60_000L)?.let { set = it; error = null; delay(6 * 60_000L - RadarData.ageMs()) }
         while (true) {
             loading = true
             try {
                 val s = RadarData.load(place.lat, place.lon, range)
-                if (s == null) error = "Can't reach the radar service" else { set = s; error = null; idx = 0 }
+                if (s == null) { error = "Can't reach the radar service"; fails++ } else { set = s; error = null; idx = 0; fails = 0 }
                 loading = false
-                delay(if (s == null) 30_000L else 6 * 60_000L)
+                delay(if (s == null) app.summit.core.RadarGuard.retryDelay(fails) else 6 * 60_000L)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: app.summit.core.NetBusy) {
+                fails++; loading = false
+                error = "The radar service is busy. Trying again at ${app.summit.core.RadarGuard.retryAtText()}"
+                delay(app.summit.core.RadarGuard.retryDelay(fails))
             } catch (e: Exception) {
+                fails++
                 error = e.message ?: "No connection"; loading = false
-                delay(30_000L)
+                delay(app.summit.core.RadarGuard.retryDelay(fails))
             }
         }
     }
@@ -121,7 +129,8 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
         if (!active || !terrainOn) return@LaunchedEffect
         val t = terrain
         if (t != null && t.lat == place.lat && t.lon == place.lon && t.rangeKm == range) return@LaunchedEffect
-        terrain = RadarData.loadTerrain(place.lat, place.lon, range)
+        RadarData.recentTerrain(place.lat, place.lon, range)?.let { terrain = it; return@LaunchedEffect }
+        terrain = runCatching { RadarData.loadTerrain(place.lat, place.lon, range) }.getOrNull()
     }
     val cur = set
     val n = cur?.frames?.size ?: 0
