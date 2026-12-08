@@ -176,7 +176,7 @@ Make the Mountain page useful for snowmobilers and anyone else heading into the 
 
 ### Hard rules (apply to every step)
 1. **No avalanche data or features of any kind, no Avalanche Canada, and do not bring the topic up with Paul or in the app.** The usable data is paywalled and Paul will not support it. (The older note under "Data sources" says the same.)
-2. **Liability split.** Ski areas (controlled boundaries) may get recommendations, as today (e.g. "lifts could be held"). **Every other place gets pure weather facts only**: no safety wording, no "good to ride", "safe", "dangerous", "caution", "recommended", go/no-go, scores or ratings. This covers Heads Up lines, notices, toasts, tile notes and colours that read as a warning. Enforce it in code, not just in wording (see step 5).
+2. **Liability split.** Ski areas (controlled boundaries) may get recommendations, as today (e.g. "lifts could be held"). **Every other place gets pure weather facts only**: no safety wording, no "good to ride", "safe", "dangerous", "caution", "recommended", go/no-go, scores or ratings. This covers Heads Up lines, notices, toasts, tile notes and colours that read as a warning. Enforce it in code, not just in wording (see build step 2).
 3. Keep the existing look, cog/pill behaviour and "Decisions already made". This plan adds to the Mountain page, it does not redesign it.
 
 ### The user flow Paul asked for
