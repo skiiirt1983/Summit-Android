@@ -17,7 +17,11 @@ class NetBusy(msg: String) : Exception(msg)
  * 3. The wait and the request counts are saved, so closing and reopening the app does not start a fresh burst.
  */
 open class NetGuard(private val id: String, private val perMinute: Int, private val perHour: Int, private val perDay: Int) {
-    @Volatile private var blockedUntil = 0L
+    // Compose state, so a "busy, trying again at ..." message updates when the wait changes.
+    private val untilState = androidx.compose.runtime.mutableLongStateOf(0L)
+    private var blockedUntil: Long
+        get() = untilState.longValue
+        set(v) { untilState.longValue = v }
     @Volatile private var streak = 0
     private val sent = ArrayDeque<Long>()  // send times of the last day, oldest first
     private var prefs: SharedPreferences? = null
@@ -51,7 +55,7 @@ open class NetGuard(private val id: String, private val perMinute: Int, private 
             throw NetBusy("limit")
         }
         sent.addLast(now)
-        if (sent.size % 5 == 0) persist()
+        persist()  // every send, so a force-stop cannot reset the ceilings
     }
 
     /** Call with the HTTP code of every answer. Throws [NetBusy] when the server asked us to slow down. */
