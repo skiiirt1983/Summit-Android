@@ -259,13 +259,13 @@ private fun DeveloperBlock() {
         Column(Modifier.padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Requests sent", color = Ice.White, fontSize = 14.sp)
             listOf("Open-Meteo" to app.summit.core.WeatherGuard, "Radar (GeoMet)" to app.summit.core.RadarGuard,
-                "Terrain (NASA)" to app.summit.core.TerrainGuard, "GitHub" to app.summit.core.GitHubGuard).forEach { (name, g) ->
+                "Terrain (NASA)" to app.summit.core.TerrainGuard, "Heights (Terrain Tiles)" to app.summit.core.TileGuard, "GitHub" to app.summit.core.GitHubGuard).forEach { (name, g) ->
                 Text("$name: ${g.stats()}", color = Ice.Pale, fontSize = 12.sp)
             }
         }
-        // Step 4 check: the heights a dropped pin would get (one Open-Meteo call, 17 points; cached per place).
+        // Step 4 check: the heights a dropped pin would get (1 to 4 terrain tiles; cached per place).
         val scope = androidx.compose.runtime.rememberCoroutineScope()
-        var heightsText by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("Base at the weather location, top within 6 km. Costs 17 Open-Meteo calls.") }
+        var heightsText by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("Base at the weather location, highest point within 6 km.") }
         SettingsRow("Heights around the weather location", heightsText, {
             val p = SharedPlace.place
             if (p == null) heightsText = "No weather location yet." else {
@@ -275,7 +275,7 @@ private fun DeveloperBlock() {
                         val h = app.summit.weather.Elevation.around(p.lat, p.lon)
                         with(app.summit.core.Units) { "${p.name}: base ${len(h.base.toDouble()).toInt()} $lenUnit, top ${len(h.top.toDouble()).toInt()} $lenUnit" }
                     } catch (e: app.summit.core.NetBusy) {
-                        "Paused to go easy on the service. Try after ${app.summit.core.WeatherGuard.retryAtText()}."
+                        "Paused to go easy on the service. Try after ${app.summit.core.TileGuard.retryAtText()}."
                     } catch (e: Exception) { "Failed: ${e.message}" }
                 }
             }

@@ -104,22 +104,24 @@ open class NetGuard(private val id: String, private val perMinute: Int, private 
         const val HOUR = 60 * MINUTE
         const val DAY = 24 * HOUR
 
-        fun initAll(ctx: Context) = listOf(WeatherGuard, RadarGuard, TerrainGuard, GitHubGuard).forEach { it.init(ctx) }
+        fun initAll(ctx: Context) = listOf(WeatherGuard, RadarGuard, TerrainGuard, TileGuard, GitHubGuard).forEach { it.init(ctx) }
     }
 }
 
 /**
  * Open-Meteo (forecast and place search). Its free limit is 600 a minute, 5,000 an hour, 10,000 a day per internet
- * address, and it counts every location in a request. Normal use here is about 16 an hour (both pages every 15 min);
- * a new pin costs 17 (the [app.summit.weather.Elevation] lookup).
+ * address, and it counts every location in a request. Normal use here is about 16 an hour (both pages every 15 min).
  */
-object WeatherGuard : NetGuard("openmeteo", perMinute = 40, perHour = 200, perDay = 800)
+object WeatherGuard : NetGuard("openmeteo", perMinute = 20, perHour = 120, perDay = 800)
 
 /** Environment Canada GeoMet radar pictures: one loop is 23 requests; normal use is one loop every 6 min while Radar is on screen. */
 object RadarGuard : NetGuard("geomet", perMinute = 60, perHour = 400, perDay = 2500)
 
 /** NASA GIBS terrain picture: one per place and range. */
 object TerrainGuard : NetGuard("gibs", perMinute = 6, perHour = 30, perDay = 150)
+
+/** AWS Terrain Tiles (ground heights for a dropped pin, [app.summit.weather.Elevation]): 1 to 4 tiles per new pin. */
+object TileGuard : NetGuard("terraintiles", perMinute = 12, perHour = 60, perDay = 200)
 
 /** GitHub (update check and download). Its limit without an account is 60 an hour. */
 object GitHubGuard : NetGuard("github", perMinute = 4, perHour = 20, perDay = 60)
