@@ -46,6 +46,12 @@ fun BoxScope.SettingsCorner(onOpenSettings: () -> Unit, scrollPx: () -> Int = { 
         GlassButton(onOpenSettings, Modifier.size(44.dp), RoundedCornerShape(15.dp)) {
             Image(painterResource(R.drawable.ic_settings_cog), "Settings", Modifier.size(30.dp))
         }
+        // A small dot when a newer version of the app is waiting on GitHub.
+        if (Updater.updateReady) Box(
+            Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(12.dp)
+                .background(Ice.Amber, androidx.compose.foundation.shape.CircleShape)
+                .border(2.dp, Color(0xFF031018), androidx.compose.foundation.shape.CircleShape),
+        )
     }
 }
 

@@ -56,6 +56,12 @@ import app.summit.weather.rememberLocationController
 import app.summit.weather.WeatherHome
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        // Back from Android's "install unknown apps" setting: carry on with the update.
+        app.summit.core.Updater.resume(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -74,6 +80,7 @@ private fun Summit() {
     val ctx = LocalContext.current
     val pager = rememberPagerState(initialPage = 1) { 3 }
     Units.init(ctx)
+    androidx.compose.runtime.LaunchedEffect(Unit) { app.summit.core.Updater.autoCheck(ctx) }
     val location = rememberLocationController()
     val resorts = remember { Resorts.load(ctx) }
     var screen by remember { mutableStateOf(Screen.None) }

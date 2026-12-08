@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import app.summit.core.DevOptions
+import app.summit.core.Updater
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -80,6 +82,7 @@ fun SettingsOverlay(
                 Text(it, color = Ice.Amber, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp))
             }
             UnitsBlock()
+            UpdatesBlock()
             var devOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             ToggleRow("Developer tools", "For testing. Hidden unless switched on.", devOpen) { devOpen = it }
             if (devOpen) DeveloperBlock()
@@ -188,6 +191,47 @@ private fun UnitRow(label: String, first: String, second: String, secondOn: Bool
     }
 }
 
+/** App updates from the GitHub releases page: shows the installed version, checks, downloads and installs. */
+@Composable
+private fun UpdatesBlock() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val mine = remember { Updater.installed(ctx) }
+    val s = Updater.state
+    SettingsBlock("App updates", "Version " + (if (Updater.pretendOld) "0.0.0 (pretend)" else mine)) {
+        when (s) {
+            is Updater.State.Available -> SettingsRow(
+                "Update to ${s.version}",
+                "%.1f MB from GitHub. Summit closes while it installs; open it again after.".format(s.size / 1_048_576f) +
+                    (if (s.notes.isNotEmpty()) "\n\n" + s.notes else ""),
+                { Updater.install(ctx, s) }, accent = true,
+            )
+            is Updater.State.NeedsPermission -> SettingsRow(
+                "Allow Summit to install updates",
+                "Android needs your OK once: switch on \"Allow from this source\", then come back.",
+                { Updater.install(ctx, s.update) }, accent = true,
+            )
+            is Updater.State.Downloading -> Column(
+                Modifier.fillMaxWidth().background(Color(0x33A8D8FF), RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Downloading ${s.version}... ${(s.progress * 100).toInt()}%", color = Ice.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Box(Modifier.fillMaxWidth().height(6.dp).background(Color(0x553A4C66), RoundedCornerShape(3.dp))) {
+                    Box(Modifier.fillMaxWidth(s.progress).height(6.dp).background(Ice.Cyan, RoundedCornerShape(3.dp)))
+                }
+            }
+            is Updater.State.Installing -> SettingsRow("Installing ${s.version}...", "Confirm on Android's screen. Summit will close.", {})
+            Updater.State.Checking -> SettingsRow("Checking GitHub...", "Looking for a newer version", {})
+            is Updater.State.UpToDate -> SettingsRow("Check for updates", "You have the latest version (${s.latest}).", { Updater.check(ctx) })
+            is Updater.State.Failed -> SettingsRow("Check for updates", s.message, { Updater.check(ctx) })
+            Updater.State.Idle -> SettingsRow("Check for updates", "Looks for a newer version on GitHub", { Updater.check(ctx) })
+        }
+        ToggleRow(
+            "Check automatically", if (Updater.auto) "On: looks when the app opens, twice a day at most" else "Off: only when you tap Check",
+            Updater.auto,
+        ) { Updater.setAuto(ctx, it) }
+    }
+}
+
 /** Things for trying the app out: force a sky, simulate a missing location. Nothing here is saved. */
 @Composable
 private fun DeveloperBlock() {
@@ -215,5 +259,8 @@ private fun DeveloperBlock() {
         SettingsRow("Clear the location warning", "", { SharedPlace.problem = null })
         SettingsRow("Reload the weather now", "Fetches fresh data for both pages", { DevOptions.reloadTick++ })
         SettingsRow("Reset test switches", "Back to the real sky", { DevOptions.reset() })
+        ToggleRow("Pretend this is version 0.0.0", "Makes the newest GitHub release show as an update, to try the updater", Updater.pretendOld) {
+            Updater.pretendOld = it; Updater.state = Updater.State.Idle
+        }
     }
 }
