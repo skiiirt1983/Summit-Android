@@ -1,4 +1,4 @@
-﻿package app.summit.mountain
+package app.summit.mountain
 
 import android.content.Context
 import androidx.compose.runtime.mutableStateListOf
@@ -26,7 +26,9 @@ object MyPlaces {
             val arr = JSONArray(s)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                list += Resort(o.getString("n"), "", o.getDouble("lat"), o.getDouble("lon"), o.getInt("lo"), o.getInt("hi"), SpotKind.PIN)
+                list += Resort(o.getString("n"), "", o.getDouble("lat"), o.getDouble("lon"), o.getInt("lo"), o.getInt("hi"), SpotKind.PIN,
+                    if (o.has("mid")) o.getInt("mid") else null,
+                    o.optJSONArray("names")?.let { a -> List(a.length()) { i -> a.getString(i) } })
             }
         }
     }
@@ -47,7 +49,8 @@ object MyPlaces {
 
     private fun write(ctx: Context) {
         val arr = JSONArray()
-        list.forEach { r -> arr.put(JSONObject().put("n", r.name).put("lat", r.lat).put("lon", r.lon).put("lo", r.lo ?: 0).put("hi", r.hi ?: 0)) }
+        list.forEach { r -> arr.put(JSONObject().put("n", r.name).put("lat", r.lat).put("lon", r.lon).put("lo", r.lo ?: 0).put("hi", r.hi ?: 0)
+            .also { o -> r.mid?.let { o.put("mid", it) }; r.names?.let { o.put("names", JSONArray(it)) } }) }
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
     }
 }

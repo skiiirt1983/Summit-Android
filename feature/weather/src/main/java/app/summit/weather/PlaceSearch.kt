@@ -151,13 +151,15 @@ enum class SpotKind(val label: String) {
 data class Resort(
     val name: String, val region: String, val lat: Double, val lon: Double, val lo: Int?, val hi: Int?,
     val kind: SpotKind = SpotKind.SKI_AREA,
+    /** The user's own middle height (null = halfway) and names for the top, middle and bottom heights (null = the kind's defaults). */
+    val mid: Int? = null, val names: List<String>? = null,
 ) {
     /** True only for ski areas: they may get recommendations. Everything else gets facts only. */
     val controlled: Boolean get() = kind == SpotKind.SKI_AREA
 
     /** Names for the top, middle and bottom heights. Paul: "Summit" for every top (a peak implies a shape). */
     val bandLabels: Triple<String, String, String>
-        get() = when (kind) {
+        get() = if (names != null && names.size == 3) Triple(names[0], names[1], names[2]) else when (kind) {
             SpotKind.PIN, SpotKind.AREA -> Triple("Summit", "Mid", "Base")
             else -> Triple("Summit", "Mid", "Base")
         }

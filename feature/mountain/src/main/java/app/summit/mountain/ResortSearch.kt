@@ -202,7 +202,7 @@ private fun Heading(text: String) =
         modifier = Modifier.padding(start = 6.dp, top = 6.dp))
 
 @Composable
-private fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, number: Boolean = false) =
+internal fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, number: Boolean = false) =
     OutlinedTextField(
         value = value, onValueChange = onChange, singleLine = true,
         placeholder = { Text(hint, color = Ice.Pale.copy(alpha = 0.6f)) },
@@ -216,7 +216,7 @@ private fun Field(value: String, onChange: (String) -> Unit, hint: String, modif
     )
 
 @Composable
-private fun Card(content: @Composable () -> Unit) {
+internal fun Card(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().background(Color(0x33A8D8FF), RoundedCornerShape(22.dp))
             // Taps inside the card must not fall through to the backdrop.
@@ -227,7 +227,7 @@ private fun Card(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Button(text: String, primary: Boolean = false, onClick: () -> Unit) {
+internal fun Button(text: String, primary: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().background(if (primary) Ice.Cyan else Color(0x33A8D8FF), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick).padding(vertical = 13.dp),

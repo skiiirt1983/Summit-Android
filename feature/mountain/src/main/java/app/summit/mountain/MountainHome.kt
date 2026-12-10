@@ -126,6 +126,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
     // Lit only while the place follows the phone AND the resort shown is the one nearest to it (a resort picked by hand turns it off).
     val gpsOn = SharedPlace.following && (pinned == null || pinned.name == ResortStore.nearest(resorts, place)?.name)
     var searching by remember { mutableStateOf(false) }
+    var editingHeights by remember { mutableStateOf(false) }
     var headsOpen by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<GraphTile?>(null) }
     BackHandler(enabled = open != null) { open = null }
@@ -165,7 +166,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
     LaunchedEffect(resort, DevOptions.reloadTick, tick) {
         val r = resort ?: return@LaunchedEffect
         // Saved reading for this exact place (name, kind, position): shown at once, replaced when fresh data comes.
-        val key = "${r.kind}|${r.name}|${r.lat},${r.lon}|${r.lo},${r.hi}"
+        val key = "${r.kind}|${r.name}|${r.lat},${r.lon}|${r.lo},${r.hi}|${r.mid}"
         if (data?.resort != r) {
             app.summit.core.LastReading.load(ctx, "mountain", key)?.let { (bodies, at) ->
                 runCatching { MountainRepository.build(r, bodies) }.getOrNull()?.let { data = it; updatedAt = at }
@@ -232,7 +233,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
 
                     // The mountain, to scale, with a reading at each height placed on its slope
                     GlassCard(hz, Modifier.fillMaxWidth().height(if (landscape) 290.dp else 400.dp), index = 0, inset = 6.dp) {
-                        HeroMountain(d, animate = headsP < 0.05f, headsP = headsP, onToggle = { headsOpen = !headsOpen })
+                        HeroMountain(d, animate = headsP < 0.05f, headsP = headsP, onToggle = { headsOpen = !headsOpen }, onEditHeights = if (sled) ({ editingHeights = true }) else null)
                     }
 
                     FlowRow(
@@ -325,6 +326,10 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
                 }
             }
         }
+        if (editingHeights) {
+            val shown = resort
+            if (shown != null) HeightsEditor(shown) { editingHeights = false }
+        }
         if (searching) {
             ResortSearchOverlay(
                 resorts = resorts,
@@ -399,7 +404,7 @@ private val ChipMargin = 10.dp
  * the summit on the peak, the middle halfway up) and a line with a dot joins it to that spot on the slope.
  */
 @Composable
-private fun HeroMountain(d: Mountain, animate: Boolean, headsP: Float, onToggle: () -> Unit) {
+private fun HeroMountain(d: Mountain, animate: Boolean, headsP: Float, onToggle: () -> Unit, onEditHeights: (() -> Unit)? = null) {
     BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(Dim.cardRadius - 6.dp))) {
         val density = LocalDensity.current
         val wPx = constraints.maxWidth.toFloat()
@@ -440,7 +445,8 @@ private fun HeroMountain(d: Mountain, animate: Boolean, headsP: Float, onToggle:
         d.bands.forEachIndexed { i, b ->
             Box(
                 Modifier.offset { IntOffset(marginPx.roundToInt(), (spots[i].second - chipHPx / 2).roundToInt()) }
-                    .width(ChipW).height(ChipH),
+                    .width(ChipW).height(ChipH)
+                    .then(if (onEditHeights != null) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onEditHeights() } else Modifier),
             ) { BandChip(b) }
         }
         // The Heads Up slides out of the tile's right edge over the mountain; only this tile changes, not the page.

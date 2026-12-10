@@ -68,7 +68,7 @@ object MountainRepository {
     private fun levels(r: Resort): List<Pair<String, Int?>> {
         val hi = r.hi
         val lo = r.lo
-        return if (hi != null && lo != null && hi > lo) r.bandLabels.let { (top, mid, low) -> listOf(top to hi, mid to (lo + hi) / 2, low to lo) }
+        return if (hi != null && lo != null && hi > lo) r.bandLabels.let { (top, mid, low) -> listOf(top to hi, mid to (r.mid ?: ((lo + hi) / 2)), low to lo) }
         else listOf("Resort" to null)
     }
 
