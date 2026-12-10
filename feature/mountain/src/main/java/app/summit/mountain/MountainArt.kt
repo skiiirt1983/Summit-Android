@@ -252,7 +252,7 @@ class MountainShape(val name: String, val w: Float, val h: Float, dropM: Int, ki
 // ---------------------------------------------------------------------------------------------
 // Colours of one sky over the land under it.
 
-internal class Pal(
+internal data class Pal(
     val sky: List<Color>, val glow: Color, val glowAmt: Float,
     val farHi: Color, val farLo: Color, val litHi: Color, val litLo: Color, val shadeHi: Color, val shadeLo: Color,
     val rockLit: Color, val rockDark: Color, val haze: Color, val nearHi: Color, val nearLo: Color, val pine: Color,
@@ -271,6 +271,37 @@ private fun grade(col: Color, grey: Float, bright: Float): Color {
     val l = 0.30f * col.red + 0.59f * col.green + 0.11f * col.blue
     val m = lerp(col, Color((l * 0.96f).coerceIn(0f, 1f), l.coerceIn(0f, 1f), (l * 1.07f).coerceIn(0f, 1f)), grey)
     return Color((m.red * bright).coerceIn(0f, 1f), (m.green * bright).coerceIn(0f, 1f), (m.blue * bright).coerceIn(0f, 1f))
+}
+
+private fun lum(c: Color) = 0.30f * c.red + 0.59f * c.green + 0.11f * c.blue
+
+/** Moves [col] darker or lighter until its brightness is at least [minD] away from [ref] (the sky it is seen against). */
+private fun pushApart(col: Color, ref: Color, minD: Float): Color {
+    val lc = lum(col); val lr = lum(ref)
+    if (kotlin.math.abs(lc - lr) >= minD) return col
+    return if (lc <= lr) {
+        val target = (lr - minD).coerceAtLeast(0.015f)
+        val k = if (lc > 0.002f) target / lc else 1f
+        Color((col.red * k).coerceIn(0f, 1f), (col.green * k).coerceIn(0f, 1f), (col.blue * k).coerceIn(0f, 1f))
+    } else {
+        val target = (lr + minD).coerceAtMost(0.97f)
+        lerp(col, Color.White, ((target - lc) / (1f - lc)).coerceIn(0f, 1f))
+    }
+}
+
+/**
+ * The mountain and the sky behind it are two separate palettes: wherever a face of the mountain would be nearly the same
+ * brightness as the sky next to it (a lit slope against a pale overcast sky), the face is pushed away so the ridge never
+ * reads as a hole in the mountain.
+ */
+private fun apart(p: Pal): Pal {
+    val skyAtPeak = lerp(p.sky[1], p.sky[2], 0.5f)
+    val skyAtFar = lerp(p.sky[2], p.sky[3], 0.5f)
+    return p.copy(
+        farHi = pushApart(p.farHi, skyAtFar, 0.06f), farLo = pushApart(p.farLo, skyAtFar, 0.06f),
+        litHi = pushApart(p.litHi, skyAtPeak, 0.11f), litLo = pushApart(p.litLo, skyAtPeak, 0.11f),
+        shadeHi = pushApart(p.shadeHi, skyAtPeak, 0.11f), shadeLo = pushApart(p.shadeLo, skyAtPeak, 0.11f),
+    )
 }
 
 internal fun palette(light: SkyLight, wx: SkyWx): Pal {
@@ -297,20 +328,20 @@ internal fun palette(light: SkyLight, wx: SkyWx): Pal {
         SkyWx.Snow -> { lid = 0.86f; grey = 0.38f; bright = 0.96f; flat = 0.35f }
         SkyWx.Storm -> { lid = 0.92f; grey = 0.55f; bright = 0.68f; flat = 0.45f }
     }
-    if (lid == 0f) return b
+    if (lid == 0f) return apart(b)
     val sky = b.sky.mapIndexed { i, s -> lerp(s, lerp(b.lidTop, b.lidLow, i / 3f), lid) }
     val midLit = lerp(b.litLo, b.shadeHi, 0.5f)
     val litHi = lerp(b.litHi, midLit, flat)
     val litLo = lerp(b.litLo, midLit, flat)
     val shadeHi = lerp(b.shadeHi, midLit, flat)
     fun g(x: Color) = grade(x, grey, bright)
-    return Pal(
+    return apart(Pal(
         sky, b.glow, b.glowAmt * (1 - lid),
         g(b.farHi), g(b.farLo), g(litHi), g(litLo), g(shadeHi), g(b.shadeLo), g(b.rockLit), g(b.rockDark), g(b.haze),
         g(b.nearHi), g(b.nearLo), g(b.pine),
         grade(lerp(b.cloud, b.lidLow, 0.6f), grey, bright), grade(lerp(b.cloudDark, b.lidTop, 0.5f), grey, bright),
         b.lidTop, b.lidLow, grade(b.fog, 0.2f, bright),
-    )
+    ))
 }
 
 // ---------------------------------------------------------------------------------------------
