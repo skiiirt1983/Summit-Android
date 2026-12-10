@@ -133,6 +133,7 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
         RadarData.recentTerrain(place.lat, place.lon, range)?.let { terrain = it; return@LaunchedEffect }
         terrain = runCatching { RadarData.loadTerrain(place.lat, place.lon, range) }.getOrNull()
     }
+    var legendSnow by remember { mutableStateOf(false) }
     val cur = set
     val n = cur?.frames?.size ?: 0
     LaunchedEffect(cur, playing, active) {
@@ -155,7 +156,7 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
     Box(Modifier.fillMaxSize()) {
         AuroraBackground(hz)
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            val headerH = if (landscape) 64.dp else 132.dp
+            val headerH = if (landscape) 64.dp else 114.dp
             // The map is as big as the screen allows: the full height in landscape, the full width in portrait.
             val mapSize = if (landscape) (maxHeight - 12.dp).coerceAtMost(maxWidth - 240.dp) else maxWidth - Dim.screenPad * 2
             val title: @Composable (Modifier) -> Unit = { mod ->
@@ -202,7 +203,7 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
                         if (status != null) Text(status, color = Ice.Pale, fontSize = 13.sp)
                     }
                     Scrubber(cur?.frames?.map { it.forecast } ?: emptyList(), idx) { i -> playing = false; idx = i }
-                    RadarLegend()
+                    RadarLegend(legendSnow) { legendSnow = it }
                     Text(
                         "Radar: Environment Canada and NOAA (Open Government Licence - Canada). Terrain: NASA GIBS. Borders: Natural Earth. The next hour is the weather service's own extrapolation of the last pictures.",
                         color = Ice.Pale.copy(alpha = 0.6f), fontSize = 11.sp,
@@ -225,7 +226,7 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
             }
         }
         SettingsCorner(onOpenSettings) { pageScroll.value }
-        UnitPill { pageScroll.value }
+        UnitPill(if (legendSnow) Units.snowUnit else if (Units.inches) "in" else "mm") { pageScroll.value }
         if (expanded) {
             // Tap the map: it fills the window, like the opened graphs. Tap again (or Back) to return.
             Box(
@@ -336,19 +337,21 @@ private val LEGEND = listOf(
 private val RAIN_TICKS = listOf(0.1 to 0f, 2.0 to 2f, 8.0 to 4f, 16.0 to 6f, 32.0 to 8f, 64.0 to 10f, 200.0 to 13f)   // mm/h at colour position
 private val SNOW_TICKS = listOf(0.1 to 0f, 0.5 to 2f, 1.0 to 4f, 2.0 to 6f, 4.0 to 8f, 7.5 to 10f, 20.0 to 13f)       // cm/h
 
-/** What the colours mean: the weather service's own scale for rain (mm/h) and snow (cm/h), in the chosen units. */
+/** What the colours mean: the weather service's own scale, one bar that switches between rain (mm/h) and snow (cm/h). */
 @Composable
-private fun RadarLegend() {
+private fun RadarLegend(snow: Boolean, onPick: (Boolean) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("RAIN AND SNOW RATE", color = Ice.Pale, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        LegendBar("Rain per hour (${if (Units.inches) "in" else "mm"})", RAIN_TICKS) { Units.rain(it) }
-        LegendBar("Snow per hour (${Units.snowUnit})", SNOW_TICKS) { Units.snow(it) }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Pill("Rain", on = !snow) { onPick(false) }
+            Pill("Snow", on = snow) { onPick(true) }
+            Text(if (snow) "per hour (${Units.snowUnit})" else "per hour (${if (Units.inches) "in" else "mm"})", color = Ice.White, fontSize = 13.sp)
+        }
+        if (snow) LegendBar(SNOW_TICKS) { Units.snow(it) } else LegendBar(RAIN_TICKS) { Units.rain(it) }
     }
 }
 
 @Composable
-private fun LegendBar(title: String, ticks: List<Pair<Double, Float>>, conv: (Double) -> Double) {
-    Text(title, color = Ice.White, fontSize = 12.sp)
+private fun LegendBar(ticks: List<Pair<Double, Float>>, conv: (Double) -> Double) {
     Canvas(Modifier.fillMaxWidth().height(34.dp)) {
         val barH = 10.dp.toPx()
         drawRoundRect(Brush.horizontalGradient(LEGEND), size = androidx.compose.ui.geometry.Size(size.width, barH), cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
