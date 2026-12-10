@@ -287,14 +287,14 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
         }
         RefreshBadge(pull)
         SettingsCorner(onOpenSettings) { scroll.value }
-        UnitPill { scroll.value }
+        UnitPill(extraEnd = if (landscape) 112.dp else 0.dp) { scroll.value }
         if (data != null && !app.summit.core.Chrome.hidden) {
             // GPS and snowmobile buttons: same size and row as the cog, lined up on the right and scrolling away with it.
             val gpsCtx = ctx
             Row(
                 Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing)
                     .offset { androidx.compose.ui.unit.IntOffset(0, -scroll.value) }
-                    .padding(top = if (landscape) 9.dp else 20.dp, end = if (landscape) 136.dp else 68.dp),
+                    .padding(top = if (landscape) 9.dp else 20.dp, end = 68.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 app.summit.core.GlassButton(

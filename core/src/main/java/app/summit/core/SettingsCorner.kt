@@ -57,7 +57,7 @@ fun BoxScope.SettingsCorner(onOpenSettings: () -> Unit, scrollPx: () -> Int = { 
 
 /** The °C/°F button. Each page places its own, so it slides with its page and scrolls away with the page content ([scrollPx]). Portrait: under the cog. Landscape: left of it. */
 @Composable
-fun BoxScope.UnitPill(label: String? = null, scrollPx: () -> Int = { 0 }) {
+fun BoxScope.UnitPill(label: String? = null, extraEnd: androidx.compose.ui.unit.Dp = 0.dp, scrollPx: () -> Int = { 0 }) {
     val ctx = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     // Landscape: once the page has scrolled far enough that the cog has moved up past the pill's row, the pill slides over
@@ -65,7 +65,7 @@ fun BoxScope.UnitPill(label: String? = null, scrollPx: () -> Int = { 0 }) {
     val clearPx = with(androidx.compose.ui.platform.LocalDensity.current) { 37.dp.toPx() }
     val clear by remember { androidx.compose.runtime.derivedStateOf { scrollPx() >= clearPx } }
     val end by androidx.compose.animation.core.animateDpAsState(
-        if (!landscape) 16.dp else if (clear) 16.dp else 68.dp,
+        if (!landscape) 16.dp else if (clear) 16.dp else 68.dp + extraEnd,
         androidx.compose.animation.core.tween(220), label = "pillEnd",
     )
     Box(

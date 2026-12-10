@@ -216,6 +216,7 @@ Source: `C:\dev\paul\beyond.md` (written in a brainstorm session; where it diffe
 - (old note) Paul had a second Mountain/Heads Up note that got cut off ("I think you changed the wording and forgot to remove that bit"): ask him which leftover wording.
 
 ## Polish list (Paul, 2026-12-10; come back to these)
+- **Landscape checks 2026-12-10 (S22):** Mountain landscape: C/F pill is now the leftmost of the button row (`UnitPill(extraEnd)`), slides to the far-right corner once the page scrolls (seen). **Weather landscape flaws seen, not fixed:** "THURSDAY" wraps to "THURSDA/Y" on the date tile, "6° colder than actual" is cut off on Feels like, "Chance today" touches the rain graph. Not checked in landscape: Radar, height editor, map picker, Settings.
 - **Done 2026-12-10:** mountain/sky palettes pushed apart (`apart()` in `MountainArt.kt`, seen on the S22 in day fog and day snow; other skies not all checked). Credits are now a small scrolling window at the very bottom of Settings (below Developer).
 - **Mountain colours vs sky:** the mountain greys are the same greys as the background, so a patch of mountain near the summit that matches the sky outlines oddly and looks like a hole in the mountain. Needs two separate palettes (mountain vs sky/background) that never overlap.
 - Landscape checks for ride mode, height editor, map picker; Relief toggle, panning and snapping in the map picker; goggles quick-tap dip; "Mid" vs a place's own names.
