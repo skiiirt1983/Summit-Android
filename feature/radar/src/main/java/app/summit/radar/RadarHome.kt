@@ -150,13 +150,13 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
     }
     val images = remember(cur) { cur?.frames?.map { f -> f.rain?.asImageBitmap() to f.snow?.asImageBitmap() } ?: emptyList() }
     val terrainImage = remember(terrain) { terrain?.bitmap?.asImageBitmap() }
-    val fitted = remember(cur) {
-        cur?.let { s ->
-            val box = RadarData.box(s.lat, s.lon, s.rangeKm)
-            Borders.fit(borders.international, box) to Borders.fit(borders.provincial, box)
-        }
+    // Borders and terrain only need the place and the range, so they show while the rain and snow are still loading.
+    val mapLat = cur?.lat ?: place.lat; val mapLon = cur?.lon ?: place.lon; val mapRange = cur?.rangeKm ?: range
+    val fitted = remember(mapLat, mapLon, mapRange) {
+        val box = RadarData.box(mapLat, mapLon, mapRange)
+        Borders.fit(borders.international, box) to Borders.fit(borders.provincial, box)
     }
-    val showTerrain = terrainOn && cur != null && terrain != null && terrain!!.lat == cur.lat && terrain!!.lon == cur.lon && terrain!!.rangeKm == cur.rangeKm
+    val showTerrain = terrainOn && terrain != null && terrain!!.lat == mapLat && terrain!!.lon == mapLon && terrain!!.rangeKm == mapRange
 
     Box(Modifier.fillMaxSize()) {
         AuroraBackground(hz)
