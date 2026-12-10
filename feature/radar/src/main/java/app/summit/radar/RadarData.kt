@@ -14,13 +14,15 @@ import java.time.Instant
 import kotlin.math.cos
 
 /** One picture of the loop: observed, or the weather service's own extrapolation of where the rain and snow go next. */
-class RadarFrame(val time: Instant, val forecast: Boolean, val rain: Bitmap?, val snow: Bitmap?, val blank: Boolean, val rainPx: Int = 0, val snowPx: Int = 0)
+class RadarFrame(val time: Instant, val forecast: Boolean, val rain: Bitmap?, val snow: Bitmap?, val blank: Boolean, val rainPx: Int = 0, val snowPx: Int = 0, val failed: Boolean = false)
 
 class Terrain(val lat: Double, val lon: Double, val rangeKm: Int, val bitmap: Bitmap)
 
 class RadarSet(val frames: List<RadarFrame>, val latest: Instant, val lat: Double, val lon: Double, val rangeKm: Int) {
     /** True when no frame shows any rain or snow at all. */
     val allBlank: Boolean get() = frames.all { it.blank }
+    /** How many pictures could not be fetched or decoded (a blank picture is a real answer, a failed one is not). */
+    val failedCount: Int get() = frames.count { it.failed }
     /** True when snow covers more of the loop than rain does (the legend then shows snow, otherwise rain). */
     val mostlySnow: Boolean get() = frames.sumOf { it.snowPx.toLong() } > frames.sumOf { it.rainPx.toLong() }
 }
@@ -119,10 +121,12 @@ object RadarData {
                     val rb = r?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
                     val sb = s?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
                     val rn = countPixels(rb); val sn = countPixels(sb)
-                    RadarFrame(t, future, rb, sb, rn == 0 && sn == 0, rn, sn)
+                    val failed = rb == null || sb == null
+                    RadarFrame(t, future, rb, sb, !failed && rn == 0 && sn == 0, rn, sn, failed)
                 }
             }
             val frames = jobs.map { it.await() }
+            if (frames.all { it.failed }) return@coroutineScope null   // nothing came back: report it as unreachable
             RadarSet(frames, latest, lat, lon, rangeKm).also { lastSet = it; lastSetAt = System.currentTimeMillis() }
         }
     }

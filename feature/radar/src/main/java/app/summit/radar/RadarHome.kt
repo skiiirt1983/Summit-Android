@@ -97,6 +97,7 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
     var terrain by remember { mutableStateOf(RadarData.recentTerrain(place.lat, place.lon, loadRange(ctx))) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var terrainError by remember { mutableStateOf(false) }
     var idx by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(true) }
     var expanded by remember { mutableStateOf(false) }
@@ -116,7 +117,8 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
                 val s = RadarData.load(place.lat, place.lon, range)
                 if (s == null) { error = "Can't reach the radar service"; fails++ } else { set = s; error = null; idx = 0; fails = 0 }
                 loading = false
-                delay(if (s == null) app.summit.core.RadarGuard.retryDelay(fails) else 6 * 60_000L)
+                // A loop with missing pictures is tried again sooner than a complete one.
+                delay(if (s == null) app.summit.core.RadarGuard.retryDelay(fails) else if (s.failedCount > 0) 90_000L else 6 * 60_000L)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: app.summit.core.NetBusy) {
@@ -136,7 +138,9 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
         val t = terrain
         if (t != null && t.lat == place.lat && t.lon == place.lon && t.rangeKm == range) return@LaunchedEffect
         RadarData.recentTerrain(place.lat, place.lon, range)?.let { terrain = it; return@LaunchedEffect }
-        terrain = runCatching { RadarData.loadTerrain(place.lat, place.lon, range) }.getOrNull()
+        terrainError = false
+        terrain = try { RadarData.loadTerrain(place.lat, place.lon, range).also { if (it == null) terrainError = true } }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { terrainError = true; null }
     }
     val cur = set
     val legendSnow = cur?.mostlySnow == true
@@ -202,6 +206,9 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
                         val status = when {
                             cur == null && error != null -> "$error - retrying..."
                             cur == null || loading -> "Loading radar..."
+                            cur != null && error != null -> "Could not refresh ($error) - showing the last pictures"
+                            cur.failedCount > 0 -> "${cur.failedCount} of ${cur.frames.size} pictures could not be loaded - trying again soon"
+                            terrainOn && terrainError -> "The terrain picture could not be loaded"
                             cur.allBlank -> "No rain or snow within ${Units.dist(cur.rangeKm.toDouble()).roundToInt()} ${Units.distUnit}"
                             else -> null
                         }
