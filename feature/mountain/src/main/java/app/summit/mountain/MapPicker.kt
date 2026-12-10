@@ -7,7 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -69,7 +71,7 @@ import kotlin.math.roundToInt
 
 private const val GIBS = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
 private const val PX = 720
-private val RADII = listOf(3, 6, 12, 25, 50)   // km from the middle to the edge of the picture
+private val RADII = listOf(1, 3, 10, 25, 50)   // km from the middle to the edge of the picture
 
 private class Shot(val image: ImageBitmap, val lat: Double, val lon: Double, val halfKm: Int)
 
@@ -107,6 +109,8 @@ fun MapPicker(startLat: Double, startLon: Double, spots: List<Resort>, onUse: (l
     var halfKm by remember { mutableIntStateOf(12) }
     var relief by remember { mutableStateOf(false) }
     var req by remember { mutableIntStateOf(0) }
+    var gestureLive by remember { mutableStateOf(false) }
+    var pinch by remember { mutableFloatStateOf(1f) }   // while two fingers are down: how far the picture is stretched
     var shot by remember { mutableStateOf<Shot?>(null) }
     var loading by remember { mutableStateOf(true) }
     var msg by remember { mutableStateOf<String?>(null) }
@@ -127,6 +131,16 @@ fun MapPicker(startLat: Double, startLon: Double, spots: List<Resort>, onUse: (l
             msg = "Couldn't load the map: ${e.message ?: "no connection"}"
         }
         loading = false
+    }
+    // A beat after the last movement (all fingers up): keep the new centre and zoom, and fetch the picture for them.
+    LaunchedEffect(viewLat, viewLon, pinch) {
+        if (!gestureLive) return@LaunchedEffect
+        kotlinx.coroutines.delay(350)
+        val s = shot
+        if (s != null && pinch != 1f) halfKm = (s.halfKm / pinch).roundToInt().coerceIn(1, 100)
+        pinch = 1f
+        gestureLive = false
+        req++
     }
     LaunchedEffect(pin) {
         val p = pin ?: return@LaunchedEffect
@@ -164,19 +178,22 @@ fun MapPicker(startLat: Double, startLon: Double, spots: List<Resort>, onUse: (l
                     }
                 }
                 .pointerInput(Unit) {
-                    detectDragGestures(onDragEnd = { req++ }, onDragCancel = { req++ }) { change, drag ->
-                        change.consume()
-                        val s = shot ?: return@detectDragGestures
-                        viewLon -= drag.x / size.width * 2 * dLonOf(s)
-                        viewLat += drag.y / size.height * 2 * dLatOf(s)
+                    // One finger moves the map, two fingers zoom it (the picture is stretched while they move, then fetched sharp on release).
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        val s = shot ?: return@detectTransformGestures
+                        pinch = (pinch * zoom).coerceIn(0.25f, 12f)
+                        viewLon -= pan.x / size.width * 2 * dLonOf(s) / pinch
+                        viewLat += pan.y / size.height * 2 * dLatOf(s) / pinch
+                        gestureLive = true
                     }
-                },
+                }
         ) {
             val s = shot ?: return@Canvas
             val w = size.width; val h = size.height
             val dLat = dLatOf(s); val dLon = dLonOf(s)
             val ox = ((s.lon - viewLon) / (2 * dLon) * w).roundToInt()
             val oy = ((viewLat - s.lat) / (2 * dLat) * h).roundToInt()
+            withTransform({ scale(pinch, pinch, Offset(w / 2, h / 2)) }) {
             drawImage(s.image, dstOffset = IntOffset(ox, oy), dstSize = IntSize(w.roundToInt(), h.roundToInt()))
             fun px(lat: Double, lon: Double) = Offset((w / 2 + (lon - viewLon) / (2 * dLon) * w).toFloat(), (h / 2 - (lat - viewLat) / (2 * dLat) * h).toFloat())
             val label = android.graphics.Paint().apply { color = 0xFFFFFFFF.toInt(); textSize = 11.sp.toPx(); isAntiAlias = true; setShadowLayer(5f, 0f, 0f, 0xFF000000.toInt()) }
@@ -199,6 +216,7 @@ fun MapPicker(startLat: Double, startLon: Double, spots: List<Resort>, onUse: (l
                 drawCircle(Color.White, 13.dp.toPx(), p, style = Stroke(2.5.dp.toPx()))
                 drawCircle(Ice.Cyan, 5.dp.toPx(), p)
             }
+            }
             // The middle of the screen, so a drag is easy to judge
             drawLine(Color.White.copy(alpha = 0.35f), Offset(w / 2 - 8.dp.toPx(), h / 2), Offset(w / 2 + 8.dp.toPx(), h / 2), 1.dp.toPx())
             drawLine(Color.White.copy(alpha = 0.35f), Offset(w / 2, h / 2 - 8.dp.toPx()), Offset(w / 2, h / 2 + 8.dp.toPx()), 1.dp.toPx())
@@ -207,7 +225,7 @@ fun MapPicker(startLat: Double, startLon: Double, spots: List<Resort>, onUse: (l
     val controls: @Composable (Modifier) -> Unit = { mod ->
         Column(mod, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Pick a spot", color = Ice.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text("Drag to move. Tap to drop a pin; tap a dot to use that place.", color = Ice.Pale, fontSize = 14.sp)
+            Text("Drag to move, pinch to zoom. Tap to drop a pin; tap a dot to use that place.", color = Ice.Pale, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 RADII.forEach { r -> MapChip("${Units.dist(r.toDouble()).roundToInt()} ${Units.distUnit}", halfKm == r) { halfKm = r } }
             }

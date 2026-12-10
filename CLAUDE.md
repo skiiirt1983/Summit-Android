@@ -222,6 +222,11 @@ Source: `C:\dev\paul\beyond.md` (written in a brainstorm session; where it diffe
 - **Snowmobile mode idea (Paul, 2026-12-10), original notes:** a small sled icon at the top of the Mountain page switches on "snowmobile mode"; tap the Summit/Mid/Base boxes on the mountain to set each height, then a map picker places the summit point. Example: Big White is a ski area, but sledders ride on its land >3 km away: summit 1800 m at a specific hut (weather point), staging 1500 m, base (lowest point ridden) 1300 m. Needs: three explicit heights (today My places has lo/hi with mid between), a lat/lon pin, saved as a My place. Facts only wording applies.
 - (old note) Paul had a second Mountain/Heads Up note that got cut off ("I think you changed the wording and forgot to remove that bit"): ask him which leftover wording.
 
+## Polish list (Paul, 2026-12-10; come back to these)
+- **Mountain colours vs sky:** the mountain greys are the same greys as the background, so a patch of mountain near the summit that matches the sky outlines oddly and looks like a hole in the mountain. Needs two separate palettes (mountain vs sky/background) that never overlap.
+- Landscape checks for ride mode, height editor, map picker; Relief toggle, panning and snapping in the map picker; goggles quick-tap dip; "Mid" vs a place's own names.
+- Idea: pick each height straight from the map.
+
 ## Open items / ideas (nothing here is started unless stated)
 - **Next:** (see "Where we stand" at the top) step 6 (map picker to drop a pin anywhere; check a sharper GIBS layer first), then step 8 (Settings wording "Mountain page place", credits). Idea for Paul: let any peak/pass be saved to My places with your own heights. Still unchecked: a saved reading appearing after a restart with no connection, and the Mountain page with a peak pinned (Mount Robson). Open-Meteo's block had cleared by 7:51 AM 2026-12-08 (Paul's phone loaded on cellular). **Updater: Paul confirmed it worked on his phone (2026-12-08)** (it installed v0.1.0 from GitHub; the current build was reinstalled over it by adb afterwards).
 - Older: the Session 2 not-yet-tested items are still worth asking about.
