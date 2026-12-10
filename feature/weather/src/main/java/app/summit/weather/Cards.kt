@@ -149,7 +149,8 @@ fun DateCard(hz: AuroraState, modifier: Modifier, index: Int) {
         Column(Modifier.align(Alignment.CenterStart)) {
             Text(
                 d.dayOfWeek.getDisplayName(DateTextStyle.FULL, Locale.getDefault()).uppercase(),
-                color = Ice.Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+                color = Ice.Cyan, fontSize = if (LocalCompact.current) 12.sp else 14.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = if (LocalCompact.current) 0.8.sp else 2.sp, maxLines = 1, softWrap = false,
             )
             Big(d.month.getDisplayName(DateTextStyle.FULL, Locale.getDefault()), 26)
             Big("${d.dayOfMonth}", 56)
@@ -194,7 +195,7 @@ fun FeelsLikeCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
     val tone = when { f < 0 -> Ice.Cyan; f < 25 -> Ice.Pale; else -> Ice.Amber }
     GlassCard(hz, modifier, "Feels like", index) {
         Column(Modifier.align(Alignment.CenterStart)) {
-            Big(deg(f), 50)
+            Big(deg(f), if (LocalCompact.current) 40 else 50)
             Text(
                 label, color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.background(tone, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
@@ -260,10 +261,11 @@ fun PrecipCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
     val fall = loop(1100)
     val waveP = loop(3600)
     val level = (w.precipProb / 100f * 0.6f + (w.precipMm.toFloat().coerceAtMost(5f) / 5f) * 0.4f).coerceIn(0f, 1f)
+    val compact = LocalCompact.current
     GlassCard(hz, modifier, "Precipitation", index) {
         Canvas(Modifier.fillMaxSize()) {
             val streaks = (w.precipProb / 100f * 18).roundToInt()
-            val waveTop = size.height * (0.90f - 0.40f * level)
+            val waveTop = size.height * (0.92f - (if (compact) 0.26f else 0.40f) * level)
             for (i in 0 until streaks) {
                 val seed = (i * 0.6180339f) % 1f
                 val x = seed * size.width * 1.1f - 10f
@@ -295,7 +297,7 @@ fun PrecipCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
             drawPath(crest, Ice.Glow, style = Stroke(3f, cap = StrokeCap.Round))
         }
         Column(Modifier.align(Alignment.TopStart)) {
-            Big("${w.precipProb}%", 38)
+            Big("${w.precipProb}%", if (LocalCompact.current) 32 else 38)
             Sub(if (w.precipMm > 0.0) (if (app.summit.core.Units.inches) "%.2f in now".format(app.summit.core.Units.rain(w.precipMm)) else "%.1f mm now".format(w.precipMm)) else "Chance today", size = 12)
         }
     }
