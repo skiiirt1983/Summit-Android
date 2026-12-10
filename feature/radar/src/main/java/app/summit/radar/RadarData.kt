@@ -14,13 +14,15 @@ import java.time.Instant
 import kotlin.math.cos
 
 /** One picture of the loop: observed, or the weather service's own extrapolation of where the rain and snow go next. */
-class RadarFrame(val time: Instant, val forecast: Boolean, val rain: Bitmap?, val snow: Bitmap?, val blank: Boolean)
+class RadarFrame(val time: Instant, val forecast: Boolean, val rain: Bitmap?, val snow: Bitmap?, val blank: Boolean, val rainPx: Int = 0, val snowPx: Int = 0)
 
 class Terrain(val lat: Double, val lon: Double, val rangeKm: Int, val bitmap: Bitmap)
 
 class RadarSet(val frames: List<RadarFrame>, val latest: Instant, val lat: Double, val lon: Double, val rangeKm: Int) {
     /** True when no frame shows any rain or snow at all. */
     val allBlank: Boolean get() = frames.all { it.blank }
+    /** True when snow covers more of the loop than rain does (the legend then shows snow, otherwise rain). */
+    val mostlySnow: Boolean get() = frames.sumOf { it.snowPx.toLong() } > frames.sumOf { it.rainPx.toLong() }
 }
 
 /**
@@ -36,18 +38,21 @@ object RadarData {
     const val FUTURE_FRAMES = 5    // the next hour
 
     /** True if any pixel of the picture is not fully transparent. */
-    private fun hasPixels(b: Bitmap?): Boolean {
-        if (b == null) return false
+    private fun hasPixels(b: Bitmap?): Boolean = countPixels(b) > 0
+
+    /** How many pixels of the picture show something (not transparent). */
+    private fun countPixels(b: Bitmap?): Int {
+        if (b == null) return 0
         val px = IntArray(b.width * b.height)
         b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
-        return px.any { (it ushr 24) > 8 }
+        return px.count { (it ushr 24) > 8 }
     }
 
     /** One picture or document. [guard] can refuse (throws NetBusy) and is told every answer. */
     private fun get(url: String, guard: app.summit.core.NetGuard): ByteArray? {
         guard.check()
         val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 10_000; c.readTimeout = 20_000
+        c.connectTimeout = 15_000; c.readTimeout = 30_000
         return try {
             val code = c.responseCode
             guard.answered(code)
@@ -113,7 +118,8 @@ object RadarData {
                     val s = pool.withPermit { get(layerUrl(snowLayer, b, t), app.summit.core.RadarGuard) }
                     val rb = r?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
                     val sb = s?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-                    RadarFrame(t, future, rb, sb, !hasPixels(rb) && !hasPixels(sb))
+                    val rn = countPixels(rb); val sn = countPixels(sb)
+                    RadarFrame(t, future, rb, sb, rn == 0 && sn == 0, rn, sn)
                 }
             }
             val frames = jobs.map { it.await() }

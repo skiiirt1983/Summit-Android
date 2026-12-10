@@ -133,8 +133,8 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
         RadarData.recentTerrain(place.lat, place.lon, range)?.let { terrain = it; return@LaunchedEffect }
         terrain = runCatching { RadarData.loadTerrain(place.lat, place.lon, range) }.getOrNull()
     }
-    var legendSnow by remember { mutableStateOf(false) }
     val cur = set
+    val legendSnow = cur?.mostlySnow == true
     val n = cur?.frames?.size ?: 0
     LaunchedEffect(cur, playing, active) {
         if (!playing || !active || n == 0) return@LaunchedEffect
@@ -203,7 +203,7 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
                         if (status != null) Text(status, color = Ice.Pale, fontSize = 13.sp)
                     }
                     Scrubber(cur?.frames?.map { it.forecast } ?: emptyList(), idx) { i -> playing = false; idx = i }
-                    RadarLegend(legendSnow) { legendSnow = it }
+                    RadarLegend(legendSnow)
                     Text(
                         "The next hour is the weather service's own extrapolation of the last pictures.",
                         color = Ice.Pale.copy(alpha = 0.6f), fontSize = 11.sp,
@@ -339,12 +339,11 @@ private val SNOW_TICKS = listOf(0.1 to 0f, 0.5 to 2f, 1.0 to 4f, 2.0 to 6f, 4.0 
 
 /** What the colours mean: the weather service's own scale, one bar that switches between rain (mm/h) and snow (cm/h). */
 @Composable
-private fun RadarLegend(snow: Boolean, onPick: (Boolean) -> Unit) {
+private fun RadarLegend(snow: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pill("Rain", on = !snow) { onPick(false) }
-            Pill("Snow", on = snow) { onPick(true) }
-            Text(if (snow) "per hour (${Units.snowUnit})" else "per hour (${if (Units.inches) "in" else "mm"})", color = Ice.White, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (snow) "Snow" else "Rain", color = Ice.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(if (snow) "per hour (${Units.snowUnit})" else "per hour (${if (Units.inches) "in" else "mm"})", color = Ice.Pale, fontSize = 13.sp)
         }
         if (snow) LegendBar(SNOW_TICKS) { Units.snow(it) } else LegendBar(RAIN_TICKS) { Units.rain(it) }
     }
