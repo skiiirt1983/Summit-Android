@@ -117,8 +117,8 @@ object WeatherGuard : NetGuard("openmeteo", perMinute = 20, perHour = 120, perDa
 /** Environment Canada GeoMet radar pictures: one loop is 23 requests; normal use is one loop every 6 min while Radar is on screen. */
 object RadarGuard : NetGuard("geomet", perMinute = 60, perHour = 400, perDay = 2500)
 
-/** NASA GIBS terrain picture: one per place and range. */
-object TerrainGuard : NetGuard("gibs", perMinute = 6, perHour = 30, perDay = 150)
+/** NASA GIBS pictures: the radar terrain (one per place and range) and the map picker (one per view). */
+object TerrainGuard : NetGuard("gibs", perMinute = 8, perHour = 50, perDay = 250)
 
 /** AWS Terrain Tiles (ground heights for a dropped pin, [app.summit.weather.Elevation]): 1 to 4 tiles per new pin. */
 object TileGuard : NetGuard("terraintiles", perMinute = 12, perHour = 60, perDay = 200)

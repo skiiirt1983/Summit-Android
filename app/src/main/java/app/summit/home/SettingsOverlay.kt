@@ -106,6 +106,7 @@ fun SettingsOverlay(
                         "Ski areas: OpenSkiMap / OpenStreetMap contributors (ODbL).\n" +
                         "Peaks, passes and sled areas: OpenStreetMap contributors (ODbL). Sled areas also contain information licensed under the Open Government Licence - British Columbia.\n" +
                         "Heights: Terrain Tiles (Mapzen, AWS Open Data: SRTM, GMTED, NRCan CDEM).\n" +
+                        "Map picker: Landsat (USGS/NASA) and ASTER GDEM (NASA/METI) through NASA GIBS.\n" +
                         "Radar: Environment Canada and NOAA (Open Government Licence - Canada).\n" +
                         "Radar terrain: NASA GIBS. Borders: Natural Earth (public domain).",
                     color = Ice.Pale.copy(alpha = 0.8f), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp),

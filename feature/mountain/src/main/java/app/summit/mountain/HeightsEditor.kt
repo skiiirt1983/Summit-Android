@@ -39,7 +39,7 @@ import kotlin.math.roundToInt
  * Saved as one of My places at the same spot, so the weather is asked at exactly these heights.
  */
 @Composable
-fun HeightsEditor(base: Resort, onClose: () -> Unit) {
+fun HeightsEditor(base: Resort, onClose: () -> Unit, onPickMap: (() -> Unit)? = null) {
     BackHandler(onBack = onClose)
     val ctx = LocalContext.current
     val old = MyPlaces.list.firstOrNull { it.lat == base.lat && it.lon == base.lon && it.name == base.name }
@@ -65,6 +65,7 @@ fun HeightsEditor(base: Resort, onClose: () -> Unit) {
             Card {
                 Text("Set your heights", color = Ice.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("Pick the heights you ride and name them. Leave the middle one empty to use halfway. Heights in ${Units.lenUnit}.", color = Ice.Pale, fontSize = 14.sp)
+                if (onPickMap != null) Button("Pick the spot on the map", onClick = onPickMap)
                 Field(name, { name = it }, "Name of this place")
                 HeightRow(topName, { topName = it }, top, { top = it }, "Highest point")
                 HeightRow(midName, { midName = it }, mid, { mid = it }, "Halfway")

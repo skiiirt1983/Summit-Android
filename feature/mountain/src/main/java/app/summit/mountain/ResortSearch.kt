@@ -74,7 +74,7 @@ private sealed interface Step {
  * Works offline except for the heights of a new spot (terrain tiles, [Elevation]).
  */
 @Composable
-fun ResortSearchOverlay(resorts: List<Resort>, onPick: (Resort) -> Unit, onClose: () -> Unit) {
+fun ResortSearchOverlay(resorts: List<Resort>, onPick: (Resort) -> Unit, onClose: () -> Unit, onDropPin: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     MyPlaces.init(ctx)
     var query by remember { mutableStateOf("") }
@@ -114,6 +114,7 @@ fun ResortSearchOverlay(resorts: List<Resort>, onPick: (Resort) -> Unit, onClose
                     Field(query, { query = it }, "Search ski areas, sled areas, peaks and my places", Modifier.focusRequester(focus))
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (query.isBlank()) {
+                            if (onDropPin != null) item { Row1("Drop a pin on the map", "Pick any spot on a satellite picture.", accent = true) { onDropPin() } }
                             item {
                                 Row1("Use ${here.name} as a spot", "Your weather location. Loads the place there, or offers the nearest one.", accent = true) {
                                     val known = resolve(here, mine + resorts)

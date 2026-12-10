@@ -76,7 +76,9 @@ import app.summit.core.RefreshBadge
 import app.summit.core.AuroraState
 import app.summit.core.rememberAuroraState
 import app.summit.weather.Place
+import app.summit.weather.Elevation
 import app.summit.weather.Resort
+import kotlinx.coroutines.launch
 import app.summit.weather.SharedPlace
 import app.summit.weather.describe
 import app.summit.weather.distanceKm
@@ -127,6 +129,10 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
     val gpsOn = SharedPlace.following && (pinned == null || pinned.name == ResortStore.nearest(resorts, place)?.name)
     var searching by remember { mutableStateOf(false) }
     var editingHeights by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    var pickFromEditor by remember { mutableStateOf(false) }
+    var editBase by remember { mutableStateOf<Resort?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var headsOpen by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<GraphTile?>(null) }
     BackHandler(enabled = open != null) { open = null }
@@ -327,8 +333,27 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
             }
         }
         if (editingHeights) {
-            val shown = resort
-            if (shown != null) HeightsEditor(shown) { editingHeights = false }
+            val shown = editBase ?: resort
+            if (shown != null) HeightsEditor(shown, onClose = { editingHeights = false; editBase = null }, onPickMap = { editingHeights = false; pickFromEditor = true; picking = true })
+        }
+        if (picking) {
+            val at = editBase ?: resort
+            MapPicker(
+                at?.lat ?: place.lat, at?.lon ?: place.lon, resorts,
+                onUse = { lat, lon, spot ->
+                    scope.launch {
+                        // A known place keeps its own heights; a bare pin gets the ground height as its summit and the lowest ground nearby as its base.
+                        editBase = spot ?: run {
+                            val h = runCatching { Elevation.around(lat, lon) }.getOrNull()
+                            Resort("My spot", "", lat, lon,
+                                h?.let { minOf(it.low, it.base - 100).coerceAtLeast(0) }, h?.base, app.summit.weather.SpotKind.PIN)
+                        }
+                        picking = false
+                        editingHeights = true
+                    }
+                },
+                onClose = { picking = false; if (pickFromEditor) editingHeights = true },
+            )
         }
         if (searching) {
             ResortSearchOverlay(
@@ -338,6 +363,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
                     searching = false
                 },
                 onClose = { searching = false },
+                onDropPin = { searching = false; pickFromEditor = false; picking = true },
             )
         }
     }
