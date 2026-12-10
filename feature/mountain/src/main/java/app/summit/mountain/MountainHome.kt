@@ -216,27 +216,16 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
                     Modifier.fillMaxSize().nestedScroll(pull.connection).verticalScroll(scroll)
                         .padding(start = Dim.screenPad, end = Dim.screenPad, bottom = Dim.screenPad),
                 ) {
-                    Column(Modifier.height(headerH).padding(end = 64.dp), verticalArrangement = Arrangement.Center) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(d.resort.name, color = Ice.White, fontSize = if (landscape) 26.sp else 30.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                                modifier = Modifier.weight(1f, fill = false).clickable { searching = true })
-                            val ctx2 = ctx
-                            app.summit.core.GlassButton(
-                                {
-                                    if (SharedPlace.locating) Unit
-                                    else if (gpsOn) SharedPlace.stopFollowing(ctx2)
-                                    else { ResortStore.followLocation(ctx2); onMyLocation() }
-                                },
-                                Modifier.padding(start = 8.dp).size(36.dp), RoundedCornerShape(12.dp), lit = gpsOn || SharedPlace.locating,
-                            ) { app.summit.core.GpsIcon(gpsOn, searching = SharedPlace.locating) }
-                            // Snowmobile mode: lit while on; tap to switch between snowmobile and ski.
-                            app.summit.core.GlassButton(
-                                { app.summit.core.RideMode.set(ctx2, if (sled) "ski" else "sled") },
-                                Modifier.padding(start = 6.dp).size(36.dp), RoundedCornerShape(12.dp), lit = sled,
-                            ) { app.summit.core.RideIcon("sled", if (sled) app.summit.core.Ice.Cyan else app.summit.core.Ice.Pale.copy(alpha = 0.45f), Modifier.size(24.dp)) }
-                        }
+                    Column(Modifier.height(headerH).padding(bottom = if (landscape) 0.dp else 8.dp), verticalArrangement = if (landscape) Arrangement.Center else Arrangement.Bottom) {
+                        // The name shrinks to fit on one line, clear of the GPS, snowmobile and settings buttons.
+                        androidx.compose.foundation.text.BasicText(
+                            d.resort.name, maxLines = 1,
+                            style = androidx.compose.ui.text.TextStyle(color = Ice.White, fontWeight = FontWeight.Bold),
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = if (landscape) 26.sp else 30.sp, stepSize = 1.sp),
+                            modifier = Modifier.padding(end = if (landscape) 232.dp else 172.dp).clickable { searching = true },
+                        )
                         val range = if (d.resort.lo != null && d.resort.hi != null) "${app.summit.core.Units.len(d.resort.lo!!.toDouble()).roundToInt()} to ${app.summit.core.Units.len(d.resort.hi!!.toDouble()).roundToInt()} ${app.summit.core.Units.lenUnit}  -  " else ""
-                        Text(range + describe(d.bands[d.bands.size / 2].code), color = Ice.Pale, fontSize = 16.sp)
+                        Text(range + describe(d.bands[d.bands.size / 2].code), color = Ice.Pale, fontSize = 16.sp, modifier = Modifier.padding(end = if (landscape) 64.dp else 76.dp))
                         if (error != null && updatedAt > 0) Text("Last updated ${app.summit.core.LastReading.timeText(updatedAt)}", color = Ice.Amber, fontSize = 12.sp)
                     }
                     notice(d.resort, place, pinned != null, SharedPlace.following)?.let { Notice(it, onOpenSettings) }
@@ -292,6 +281,35 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
         RefreshBadge(pull)
         SettingsCorner(onOpenSettings) { scroll.value }
         UnitPill { scroll.value }
+        if (data != null && !app.summit.core.Chrome.hidden) {
+            // GPS and snowmobile buttons: same size and row as the cog, lined up on the right and scrolling away with it.
+            val gpsCtx = ctx
+            Row(
+                Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing)
+                    .offset { androidx.compose.ui.unit.IntOffset(0, -scroll.value) }
+                    .padding(top = if (landscape) 9.dp else 20.dp, end = if (landscape) 136.dp else 68.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                app.summit.core.GlassButton(
+                    {
+                        if (SharedPlace.locating) Unit
+                        else if (gpsOn) SharedPlace.stopFollowing(gpsCtx)
+                        else { ResortStore.followLocation(gpsCtx); onMyLocation() }
+                    },
+                    Modifier.size(44.dp), RoundedCornerShape(15.dp), lit = gpsOn || SharedPlace.locating,
+                ) { app.summit.core.GpsIcon(gpsOn, searching = SharedPlace.locating) }
+                // Snowmobile mode: full colour when on, faint when off; tap to switch between snowmobile and ski.
+                app.summit.core.GlassButton(
+                    { app.summit.core.RideMode.set(gpsCtx, if (sled) "ski" else "sled") },
+                    Modifier.size(44.dp), RoundedCornerShape(15.dp), lit = sled,
+                ) {
+                    androidx.compose.foundation.Image(
+                        androidx.compose.ui.res.painterResource(app.summit.core.R.drawable.ic_snowmobile), "Snowmobile mode",
+                        Modifier.size(36.dp).graphicsLayer { alpha = if (sled) 1f else 0.4f },
+                    )
+                }
+            }
+        }
         open?.let { o ->
             val t = allTiles.firstOrNull { it.title == o.title } ?: o
             Box(

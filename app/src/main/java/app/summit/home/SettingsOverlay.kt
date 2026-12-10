@@ -93,10 +93,10 @@ fun SettingsOverlay(
                         )
                     }
                 }
-                ToggleRow("Snowmobile mode", if (app.summit.core.RideMode.sled) "On: facts only, heights Summit / Staging / Base" else "Off: ski and snowboard", app.summit.core.RideMode.sled) {
+                ToggleRow("Snowmobile mode", if (app.summit.core.RideMode.sled) "On: weather facts only, no advice" else "Off: ski and snowboard", app.summit.core.RideMode.sled) {
                     app.summit.core.RideMode.set(ctx, if (it) "sled" else "ski")
                 }
-                Text("Snowmobile mode shows weather facts only and calls the middle height Staging.", color = Ice.Pale.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                Text("Snowmobile mode shows weather facts only. You will be able to rename any height.", color = Ice.Pale.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
             }
             UnitsBlock()
             UpdatesBlock()

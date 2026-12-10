@@ -261,7 +261,7 @@ private fun EditCard(s: Step.Edit, onSaved: (Resort) -> Unit, onCancel: () -> Un
             val h = Elevation.around(s.spot.lat, s.spot.lon)
             if (base.isEmpty()) base = show(h.base)
             if (top.isEmpty()) top = show(h.top)
-            "Staging is the ground height at the spot; summit is the highest ground within 6 km. Change them to where you park and ride."
+            "Base is the ground height at the spot; summit is the highest ground within 6 km. Change them to where you ride."
         } catch (e: app.summit.core.NetBusy) {
             "Heights are paused to go easy on the service. Type them in, or try again after ${app.summit.core.TileGuard.retryAtText()}."
         } catch (e: Exception) {
@@ -273,7 +273,7 @@ private fun EditCard(s: Step.Edit, onSaved: (Resort) -> Unit, onCancel: () -> Un
         if (note.isNotEmpty()) Text(note, color = Ice.Pale, fontSize = 14.sp)
         Text("Name", color = Ice.White, fontSize = 14.sp)
         Field(name, { name = it }, "Name")
-        Text("Staging height (${Units.lenUnit})", color = Ice.White, fontSize = 14.sp)
+        Text("Base height (${Units.lenUnit})", color = Ice.White, fontSize = 14.sp)
         Field(base, { v -> base = v.filter { it.isDigit() }.take(5) }, "Where you start", number = true)
         Text("Summit height (${Units.lenUnit})", color = Ice.White, fontSize = 14.sp)
         Field(top, { v -> top = v.filter { it.isDigit() }.take(5) }, "Highest point you go", number = true)

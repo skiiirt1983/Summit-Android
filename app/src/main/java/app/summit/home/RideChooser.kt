@@ -52,7 +52,8 @@ fun RideChooser() {
 private fun RideTile(kind: String, label: String, onClick: () -> Unit) {
     GlassButton(onClick, Modifier.size(width = 230.dp, height = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) 190.dp else 170.dp), RoundedCornerShape(28.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            RideIcon(kind, Ice.Cyan, Modifier.size(96.dp))
+            if (kind == "sled") androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(app.summit.core.R.drawable.ic_snowmobile), label, Modifier.size(104.dp))
+            else RideIcon(kind, Ice.Cyan, Modifier.size(96.dp))
             Text(label, color = Ice.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         }
     }
