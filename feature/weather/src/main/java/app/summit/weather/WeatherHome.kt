@@ -120,7 +120,7 @@ fun WeatherHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {}) 
                 val openSearch = Modifier.clickable { searching = true }
                 // The header is a band between the status bar (clock) and the tiles, with the
                 // text centred in it vertically.
-                val headerH = if (landscape) 64.dp else 104.dp
+                val headerH = if (landscape) 64.dp else 114.dp
                 // 1 dp of slack per card: pixel rounding of N exact widths can overflow the row and wrap
                 val cardW = (maxWidth - Dim.screenPad * 2 - Dim.gap * (cols - 1)) / cols - 1.dp
                 // Landscape: two rows that fill the screen under a one-line header.

@@ -214,7 +214,7 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
         } else {
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 val cols = if (landscape) 4 else 2
-                val headerH = if (landscape) 64.dp else 104.dp
+                val headerH = if (landscape) 64.dp else 114.dp
                 val cardW = (maxWidth - Dim.screenPad * 2 - Dim.gap * (cols - 1)) / cols - 1.dp
                 val small = Modifier.width(cardW).aspectRatio(1f)
                 val top = d.bands.first()
@@ -223,13 +223,13 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
                     Modifier.fillMaxSize().nestedScroll(pull.connection).verticalScroll(scroll)
                         .padding(start = Dim.screenPad, end = Dim.screenPad, bottom = Dim.screenPad),
                 ) {
-                    Column(Modifier.height(headerH).padding(bottom = if (landscape) 0.dp else 8.dp), verticalArrangement = if (landscape) Arrangement.Center else Arrangement.Bottom) {
+                    Column(Modifier.height(headerH).padding(bottom = if (landscape) 0.dp else 18.dp), verticalArrangement = if (landscape) Arrangement.Center else Arrangement.Bottom) {
                         // The name shrinks to fit on one line, clear of the GPS, snowmobile and settings buttons.
                         androidx.compose.foundation.text.BasicText(
                             d.resort.name, maxLines = 1,
                             style = androidx.compose.ui.text.TextStyle(color = Ice.White, fontWeight = FontWeight.Bold),
                             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = if (landscape) 26.sp else 30.sp, stepSize = 1.sp),
-                            modifier = Modifier.padding(end = if (landscape) 232.dp else 172.dp).clickable { searching = true },
+                            modifier = Modifier.padding(end = if (landscape) 232.dp else 172.dp, bottom = if (landscape) 0.dp else 12.dp).clickable { searching = true },
                         )
                         val range = if (d.resort.lo != null && d.resort.hi != null) "${app.summit.core.Units.len(d.resort.lo!!.toDouble()).roundToInt()} to ${app.summit.core.Units.len(d.resort.hi!!.toDouble()).roundToInt()} ${app.summit.core.Units.lenUnit}  -  " else ""
                         Text(range + describe(d.bands[d.bands.size / 2].code), color = Ice.Pale, fontSize = 16.sp, modifier = Modifier.padding(end = if (landscape) 64.dp else 76.dp))
