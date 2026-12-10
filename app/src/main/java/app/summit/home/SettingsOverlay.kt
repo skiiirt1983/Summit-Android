@@ -100,21 +100,28 @@ fun SettingsOverlay(
             }
             UnitsBlock()
             UpdatesBlock()
-            SettingsBlock("About and credits", "Where the data comes from") {
-                Text(
-                    "Weather: Open-Meteo.com (CC BY 4.0).\n" +
+            var devOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            ToggleRow("Developer tools", "For testing. Hidden unless switched on.", devOpen) { devOpen = it }
+            if (devOpen) DeveloperBlock()
+            // Credits: a small window that scrolls, at the very bottom.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(horizontal = 6.dp)) {
+                    Text("ABOUT AND CREDITS", color = Ice.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+                }
+                Box(Modifier.fillMaxWidth().height(130.dp).background(Color(0x33A8D8FF), RoundedCornerShape(18.dp))) {
+                    Text(
+                        "Weather: Open-Meteo.com (CC BY 4.0).\n" +
                         "Ski areas: OpenSkiMap / OpenStreetMap contributors (ODbL).\n" +
                         "Peaks, passes and sled areas: OpenStreetMap contributors (ODbL). Sled areas also contain information licensed under the Open Government Licence - British Columbia.\n" +
                         "Heights: Terrain Tiles (Mapzen, AWS Open Data: SRTM, GMTED, NRCan CDEM).\n" +
                         "Map picker: Landsat (USGS/NASA) and ASTER GDEM (NASA/METI) through NASA GIBS.\n" +
                         "Radar: Environment Canada and NOAA (Open Government Licence - Canada).\n" +
                         "Radar terrain: NASA GIBS. Borders: Natural Earth (public domain).",
-                    color = Ice.Pale.copy(alpha = 0.8f), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp),
-                )
+                        color = Ice.Pale.copy(alpha = 0.85f), fontSize = 13.sp,
+                        modifier = Modifier.verticalScroll(rememberScrollState()).padding(14.dp),
+                    )
+                }
             }
-            var devOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-            ToggleRow("Developer tools", "For testing. Hidden unless switched on.", devOpen) { devOpen = it }
-            if (devOpen) DeveloperBlock()
         }
     }
 }
