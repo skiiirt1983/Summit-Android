@@ -72,12 +72,12 @@ fun SettingsOverlay(
                 ) { if (it) onUseMyLocation() else SharedPlace.stopFollowing(ctx) }
                 SettingsRow("Search for a place", "Any town, city or ski resort", onSearchPlace)
             }
-            SettingsBlock("Mountain page resort", pinned?.name ?: "Nearest to the weather location") {
+            SettingsBlock("Mountain page place", pinned?.name ?: "Nearest to the weather location") {
                 ToggleRow(
-                    "Nearest resort", if (pinned == null) "On: the closest ski resort to the location above" else "Off: showing the resort you chose",
+                    "Nearest ski resort", if (pinned == null) "On: the closest ski resort to the location above" else "Off: showing the place you chose",
                     pinned == null,
                 ) { if (it) onFollowLocation() else onChooseResort() }
-                SettingsRow("Choose a ski resort", "Pick one yourself", onChooseResort)
+                SettingsRow("Choose a place", "A ski resort, sled area, peak, your own spot, or a pin on the map", onChooseResort)
             }
             SharedPlace.problem?.let {
                 Text(it, color = Ice.Amber, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp))
@@ -96,7 +96,7 @@ fun SettingsOverlay(
                 ToggleRow("Snowmobile mode", if (app.summit.core.RideMode.sled) "On: weather facts only, no advice" else "Off: ski and snowboard", app.summit.core.RideMode.sled) {
                     app.summit.core.RideMode.set(ctx, if (it) "sled" else "ski")
                 }
-                Text("Snowmobile mode shows weather facts only. You will be able to rename any height.", color = Ice.Pale.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                Text("Snowmobile mode shows weather facts only. Tap the Summit, Mid or Base box on the mountain to set and rename heights.", color = Ice.Pale.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
             }
             UnitsBlock()
             UpdatesBlock()
