@@ -80,6 +80,7 @@ private fun Summit() {
     val ctx = LocalContext.current
     val pager = rememberPagerState(initialPage = 1) { 3 }
     Units.init(ctx)
+    app.summit.core.RideMode.init(ctx)
     app.summit.core.NetGuard.initAll(ctx)
     androidx.compose.runtime.LaunchedEffect(Unit) { app.summit.core.Updater.autoCheck(ctx) }
     val location = rememberLocationController()
@@ -105,6 +106,7 @@ private fun Summit() {
                 )
             }
         }
+        if (app.summit.core.RideMode.loaded && !app.summit.core.RideMode.chosen) RideChooser()
         when (screen) {
             Screen.None -> {}
             Screen.Settings -> SettingsOverlay(

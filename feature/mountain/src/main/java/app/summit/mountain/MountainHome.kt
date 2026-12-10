@@ -120,7 +120,9 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
     val pinned = ResortStore.pinned
     val found = remember(place, pinned, resorts) { pinned ?: ResortStore.nearest(resorts, place) }
     // Developer: show the place as another kind (peak, pin...) to check the facts-only wording.
-    val resort = found?.let { if (DevOptions.spotKind >= 0) it.copy(kind = app.summit.weather.SpotKind.entries[DevOptions.spotKind]) else it }
+    // Snowmobile mode: a ski area is shown as an open area, so it gets weather facts only (no lift advice).
+    val sled = app.summit.core.RideMode.sled
+    val resort = found?.let { if (DevOptions.spotKind >= 0) it.copy(kind = app.summit.weather.SpotKind.entries[DevOptions.spotKind]) else if (sled && it.kind == app.summit.weather.SpotKind.SKI_AREA) it.copy(kind = app.summit.weather.SpotKind.AREA) else it }
     // Lit only while the place follows the phone AND the resort shown is the one nearest to it (a resort picked by hand turns it off).
     val gpsOn = SharedPlace.following && (pinned == null || pinned.name == ResortStore.nearest(resorts, place)?.name)
     var searching by remember { mutableStateOf(false) }
@@ -225,8 +227,13 @@ fun MountainHome(onMyLocation: () -> Unit = {}, onOpenSettings: () -> Unit = {})
                                     else if (gpsOn) SharedPlace.stopFollowing(ctx2)
                                     else { ResortStore.followLocation(ctx2); onMyLocation() }
                                 },
-                                Modifier.padding(start = 10.dp).size(36.dp), RoundedCornerShape(12.dp), lit = gpsOn || SharedPlace.locating,
+                                Modifier.padding(start = 8.dp).size(36.dp), RoundedCornerShape(12.dp), lit = gpsOn || SharedPlace.locating,
                             ) { app.summit.core.GpsIcon(gpsOn, searching = SharedPlace.locating) }
+                            // Snowmobile mode: lit while on; tap to switch between snowmobile and ski.
+                            app.summit.core.GlassButton(
+                                { app.summit.core.RideMode.set(ctx2, if (sled) "ski" else "sled") },
+                                Modifier.padding(start = 6.dp).size(36.dp), RoundedCornerShape(12.dp), lit = sled,
+                            ) { app.summit.core.RideIcon("sled", if (sled) app.summit.core.Ice.Cyan else app.summit.core.Ice.Pale.copy(alpha = 0.45f), Modifier.size(24.dp)) }
                         }
                         val range = if (d.resort.lo != null && d.resort.hi != null) "${app.summit.core.Units.len(d.resort.lo!!.toDouble()).roundToInt()} to ${app.summit.core.Units.len(d.resort.hi!!.toDouble()).roundToInt()} ${app.summit.core.Units.lenUnit}  -  " else ""
                         Text(range + describe(d.bands[d.bands.size / 2].code), color = Ice.Pale, fontSize = 16.sp)

@@ -82,16 +82,38 @@ fun SettingsOverlay(
             SharedPlace.problem?.let {
                 Text(it, color = Ice.Amber, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp))
             }
+            SettingsBlock("I ride", when (app.summit.core.RideMode.mode) { "sled" -> "Snowmobile"; "board" -> "Snowboard"; else -> "Ski" }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for ((k, label) in listOf("ski" to "Ski", "board" to "Snowboard", "sled" to "Snowmobile")) {
+                        val on = (app.summit.core.RideMode.mode ?: "ski") == k
+                        Text(
+                            label, color = if (on) Color(0xFF031018) else Ice.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            modifier = Modifier.background(if (on) Ice.Cyan else Color(0x33A8D8FF), RoundedCornerShape(14.dp))
+                                .clickable { app.summit.core.RideMode.set(ctx, k) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+                ToggleRow("Snowmobile mode", if (app.summit.core.RideMode.sled) "On: facts only, heights Summit / Staging / Base" else "Off: ski and snowboard", app.summit.core.RideMode.sled) {
+                    app.summit.core.RideMode.set(ctx, if (it) "sled" else "ski")
+                }
+                Text("Snowmobile mode shows weather facts only and calls the middle height Staging.", color = Ice.Pale.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
+            }
             UnitsBlock()
             UpdatesBlock()
+            SettingsBlock("About and credits", "Where the data comes from") {
+                Text(
+                    "Weather: Open-Meteo.com (CC BY 4.0).\n" +
+                        "Ski areas: OpenSkiMap / OpenStreetMap contributors (ODbL).\n" +
+                        "Peaks, passes and sled areas: OpenStreetMap contributors (ODbL). Sled areas also contain information licensed under the Open Government Licence - British Columbia.\n" +
+                        "Heights: Terrain Tiles (Mapzen, AWS Open Data: SRTM, GMTED, NRCan CDEM).\n" +
+                        "Radar: Environment Canada and NOAA (Open Government Licence - Canada).\n" +
+                        "Radar terrain: NASA GIBS. Borders: Natural Earth (public domain).",
+                    color = Ice.Pale.copy(alpha = 0.8f), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp),
+                )
+            }
             var devOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             ToggleRow("Developer tools", "For testing. Hidden unless switched on.", devOpen) { devOpen = it }
             if (devOpen) DeveloperBlock()
-            Text(
-                "Weather: Open-Meteo.com (CC BY 4.0). Ski areas: OpenSkiMap / OpenStreetMap contributors (ODbL). " +
-                    "Peaks, passes and sled areas: OpenStreetMap contributors (ODbL). Sled areas: contains information licensed under the Open Government Licence - British Columbia. Heights: Terrain Tiles (Mapzen, AWS Open Data: SRTM, GMTED, NRCan CDEM).",
-                color = Ice.Pale.copy(alpha = 0.6f), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
-            )
         }
     }
 }

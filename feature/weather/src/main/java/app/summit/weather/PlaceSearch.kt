@@ -158,7 +158,7 @@ data class Resort(
     /** Names for the top, middle and bottom heights. Paul: "Summit" for every top (a peak implies a shape). */
     val bandLabels: Triple<String, String, String>
         get() = when (kind) {
-            SpotKind.PIN, SpotKind.AREA -> Triple("Summit", "Mid", "Staging")
+            SpotKind.PIN, SpotKind.AREA -> Triple("Summit", "Staging", "Base")
             else -> Triple("Summit", "Mid", "Base")
         }
 

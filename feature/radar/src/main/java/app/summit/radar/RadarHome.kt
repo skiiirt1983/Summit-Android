@@ -205,7 +205,7 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
                     Scrubber(cur?.frames?.map { it.forecast } ?: emptyList(), idx) { i -> playing = false; idx = i }
                     RadarLegend(legendSnow) { legendSnow = it }
                     Text(
-                        "Radar: Environment Canada and NOAA (Open Government Licence - Canada). Terrain: NASA GIBS. Borders: Natural Earth. The next hour is the weather service's own extrapolation of the last pictures.",
+                        "The next hour is the weather service's own extrapolation of the last pictures.",
                         color = Ice.Pale.copy(alpha = 0.6f), fontSize = 11.sp,
                     )
                 }
