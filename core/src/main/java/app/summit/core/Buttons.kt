@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -57,16 +58,22 @@ fun GlassButton(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    // Shrinks the instant a finger lands, holds a beat even on a quick tap, then springs back with a little bounce.
+    // Driven by the press events themselves (not the "is pressed" state), so a tap quicker than a frame still dips.
     val press = remember { androidx.compose.animation.core.Animatable(1f) }
-    LaunchedEffect(pressed) {
-        if (pressed) press.snapTo(0.82f)
-        else {
-            delay(90)
-            press.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 500f))
+    LaunchedEffect(src) {
+        src.interactions.collectLatest { i ->
+            when (i) {
+                is androidx.compose.foundation.interaction.PressInteraction.Press -> press.snapTo(0.82f)
+                is androidx.compose.foundation.interaction.PressInteraction.Release,
+                is androidx.compose.foundation.interaction.PressInteraction.Cancel -> {
+                    delay(110)
+                    press.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 500f))
+                }
+                else -> {}
+            }
         }
     }
+    val pressed = press.value < 0.99f
     val scale = press.value
     val up = if (pressed) 0xCC3A6A9C else if (lit) 0xB0235A80 else 0xAA1C3550
     Box(

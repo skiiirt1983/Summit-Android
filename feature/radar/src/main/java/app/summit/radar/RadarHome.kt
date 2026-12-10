@@ -3,6 +3,7 @@ package app.summit.radar
 import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -154,7 +155,7 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
     Box(Modifier.fillMaxSize()) {
         AuroraBackground(hz)
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            val headerH = if (landscape) 64.dp else 104.dp
+            val headerH = if (landscape) 64.dp else 132.dp
             // The map is as big as the screen allows: the full height in landscape, the full width in portrait.
             val mapSize = if (landscape) (maxHeight - 12.dp).coerceAtMost(maxWidth - 240.dp) else maxWidth - Dim.screenPad * 2
             val title: @Composable (Modifier) -> Unit = { mod ->
@@ -201,6 +202,7 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
                         if (status != null) Text(status, color = Ice.Pale, fontSize = 13.sp)
                     }
                     Scrubber(cur?.frames?.map { it.forecast } ?: emptyList(), idx) { i -> playing = false; idx = i }
+                    RadarLegend()
                     Text(
                         "Radar: Environment Canada and NOAA (Open Government Licence - Canada). Terrain: NASA GIBS. Borders: Natural Earth. The next hour is the weather service's own extrapolation of the last pictures.",
                         color = Ice.Pale.copy(alpha = 0.6f), fontSize = 11.sp,
@@ -323,6 +325,40 @@ private fun Scrubber(forecast: List<Boolean>, idx: Int, onPick: (Int) -> Unit) {
             ) {
                 Box(Modifier.fillMaxWidth().height(if (i == idx) 12.dp else 6.dp).background(base.copy(alpha = if (i == idx) 1f else if (abs(i - idx) < 1) 0.8f else 0.4f), RoundedCornerShape(6.dp)))
             }
+        }
+    }
+}
+
+private val LEGEND = listOf(
+    0xFF55AAFF, 0xFF00E8C0, 0xFF00E040, 0xFF00C000, 0xFF008000, 0xFF006000, 0xFFFFFF00,
+    0xFFFFB000, 0xFFFF8000, 0xFFFF0000, 0xFFFF0090, 0xFFA000C0, 0xFF600090, 0xFF300060,
+).map { Color(it) }
+private val RAIN_TICKS = listOf(0.1 to 0f, 2.0 to 2f, 8.0 to 4f, 16.0 to 6f, 32.0 to 8f, 64.0 to 10f, 200.0 to 13f)   // mm/h at colour position
+private val SNOW_TICKS = listOf(0.1 to 0f, 0.5 to 2f, 1.0 to 4f, 2.0 to 6f, 4.0 to 8f, 7.5 to 10f, 20.0 to 13f)       // cm/h
+
+/** What the colours mean: the weather service's own scale for rain (mm/h) and snow (cm/h), in the chosen units. */
+@Composable
+private fun RadarLegend() {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("RAIN AND SNOW RATE", color = Ice.Pale, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        LegendBar("Rain per hour (${if (Units.inches) "in" else "mm"})", RAIN_TICKS) { Units.rain(it) }
+        LegendBar("Snow per hour (${Units.snowUnit})", SNOW_TICKS) { Units.snow(it) }
+    }
+}
+
+@Composable
+private fun LegendBar(title: String, ticks: List<Pair<Double, Float>>, conv: (Double) -> Double) {
+    Text(title, color = Ice.White, fontSize = 12.sp)
+    Canvas(Modifier.fillMaxWidth().height(34.dp)) {
+        val barH = 10.dp.toPx()
+        drawRoundRect(Brush.horizontalGradient(LEGEND), size = androidx.compose.ui.geometry.Size(size.width, barH), cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
+        val paint = android.graphics.Paint().apply { color = 0xFFDDF2FF.toInt(); textSize = 11.sp.toPx(); isAntiAlias = true }
+        ticks.forEach { (v, pos) ->
+            val x = size.width * pos / (LEGEND.size - 1)
+            val c = conv(v)
+            val txt = if (c >= 10) c.roundToInt().toString() else if (c >= 1) "%.1f".format(c).removeSuffix(".0") else "%.2f".format(c).removeSuffix("0")
+            val w = paint.measureText(txt)
+            drawContext.canvas.nativeCanvas.drawText(txt, (x - w / 2).coerceIn(0f, size.width - w), barH + 16.dp.toPx(), paint)
         }
     }
 }
