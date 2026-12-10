@@ -66,7 +66,10 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val RANGES = listOf(100, 200, 400)
+private val RANGES_KM = listOf(100, 200, 400)
+private val RANGES_MI = listOf(80, 161, 402)   // 50, 100 and 250 miles
+private fun rangesFor(miles: Boolean) = if (miles) RANGES_MI else RANGES_KM
+private fun nearestIdx(r: Int): Int = (0..2).minByOrNull { minOf(kotlin.math.abs(RANGES_KM[it] - r), kotlin.math.abs(RANGES_MI[it] - r)) } ?: 1
 private val clock = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 
 private fun loadRange(ctx: Context) = ctx.getSharedPreferences("summit_radar", Context.MODE_PRIVATE).getInt("range", 200)
@@ -85,7 +88,9 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
     val hz = rememberAuroraState()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val place = SharedPlace.place
-    var range by remember { mutableIntStateOf(loadRange(ctx)) }
+    var range by remember { mutableIntStateOf(rangesFor(Units.miles)[nearestIdx(loadRange(ctx))]) }
+    // Changing the distance unit moves to the same step in the other list (100 km <-> 50 mi, and so on).
+    LaunchedEffect(Units.miles) { val r = rangesFor(Units.miles)[nearestIdx(range)]; if (r != range) { range = r; saveRange(ctx, r) } }
     var terrainOn by remember { mutableStateOf(loadFlag(ctx, "terrain")) }
     var ringsOn by remember { mutableStateOf(loadFlag(ctx, "rings")) }
     var set by remember { mutableStateOf(RadarData.recent(place.lat, place.lon, loadRange(ctx), 60 * 60_000L)) }
@@ -179,7 +184,7 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
                 Column(mod, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Pill(if (playing) "Pause" else "Play", on = false) { playing = !playing }
-                        RANGES.forEach { r -> Pill("${Units.dist(r.toDouble()).roundToInt()} ${Units.distUnit}", on = r == range) { range = r; saveRange(ctx, r) } }
+                        rangesFor(Units.miles).forEach { r -> Pill("${Units.dist(r.toDouble()).roundToInt()} ${Units.distUnit}", on = r == range) { range = r; saveRange(ctx, r) } }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Pill("Terrain", on = terrainOn) { terrainOn = !terrainOn; saveFlag(ctx, "terrain", terrainOn) }
