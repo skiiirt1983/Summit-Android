@@ -2,17 +2,10 @@
 
 Read this first. It is the handoff for any new session. Last updated 2026-12-08 (end of session 4: server guards, beyond-ski steps 1-5, sled areas, release v0.2.0). **Start with "Where we stand" just below.**
 
-## Where we stand (2026-12-08, Paul is out testing; continue when he is back)
-- **Done today (session 4), all on GitHub `master` and installed on the S22 as v0.2.0:**
-  1. In-app updater from GitHub releases. **Real update 0.1.0 -> 0.2.0 confirmed by Paul on his phone.**
-  2. Last reading saved on the phone (no blank screens offline) + `NetGuard` per server after the Open-Meteo 429 block (see the two Session 4 sections).
-  3. Beyond ski hills, steps 1-5: place kinds and facts-only wording for non-ski places, 9,802 peaks/passes, Elevation helper (AWS Terrain Tiles), place chooser with distance + direction, "Use <weather location> as a spot" (load / offer nearest / editor), My places with editable heights.
-  4. Sled areas: 134 snowmobile areas from OSM + BC government open data (closures left out on purpose), "Sled area" kind, shown in the chooser.
-  5. Release **v0.2.0** (pre-release) on GitHub.
-- **Paul is testing now.** When he is back, ask how these felt, in particular: the sled areas he looks for (names missing?), loading a sled area or peak on the Mountain page, My places editor, and anything odd after the update.
-- **Not yet tested by anyone:** landscape for all of the new chooser/editor screens, feet in the editor, a known place within 3 km loading directly, the editor offline/busy messages, a saved reading after a restart with no connection, the Mountain page for a peak (Mount Robson) and a pass.
-- **Where we are going (in order, ask Paul before starting each):** step 6 map picker (drop a pin anywhere; first check a sharper GIBS terrain layer than BlueMarble at 20-50 km), step 8 (Settings wording "Mountain page place" instead of "resort", credits/About). Ideas waiting for Paul: save any peak/pass/sled area to My places with your own heights (sled-area staging heights from BC trails are often the highway end, e.g. Boulder 461 m); split Cranbrook West / Prince George East into pieces; the Weather page search does not list sled areas yet. Before a public release: Developer block out, About screen, licence file, real release key (today: debug key, back up `%USERPROFILE%\.android\debug.keystore`).
-- **Releases:** next is 0.3.0 / versionCode 3, tag `v0.3.0`, `gh release create` with the APK, only when Paul asks.
+## Where we stand (2026-12-10, end of session 5)
+- **Session 5 (all committed locally on `master`, installed on the S22, NOT pushed, NOT released; v0.2.0 is still the latest release):** radar legend (one bar, Rain/Snow switch) and spacing, unit pill shows mm/cm/in on Radar, quick-tap button dip, ride mode (first-start chooser Snowmobile/Ski/Snowboard, Settings "I ride", sled icon beside GPS and cog, credits moved to Settings), height editor (tap the Summit/Mid/Base boxes in snowmobile mode, rename each, saved as a My place), map picker (Landsat satellite via NASA GIBS, pinch/drag, pin, ground height). See "Session 5" below for details and what was not tested.
+- **Paul tested the map picker and set the heights at the hut he rides to: "that's more than enough".** Reactions to Paul's phone state: it is pinned to a My place made from Big White; Settings "Nearest resort" undoes it.
+- **Next (ask Paul):** the Polish list (mountain vs sky colours, landscape checks, etc.), then Settings wording ("Mountain page place"), then a release 0.3.0 (versionCode 3, tag v0.3.0, only when Paul asks) and pushing the commits. Before a public release: Developer block out, About screen, licence file, real release key.
 
 ## What this is
 **Summit** is a free, open-source, standalone Android app (package `app.summit.home`, repo `C:\dev\summit-android`, version 0.2.0, minSdk 26, targetSdk 35). It is a modular, very visual home/weather app for Paul (user), who skis in BC/Alberta. It replaces a costly ESP32 hardware project (`C:\dev\project-summit`, a different repo with its own huge CLAUDE.md about flashing a board: **none of its flash/way-back/test-limit rules apply here**, this is a phone app and nothing is flashed).
