@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,6 +55,7 @@ import app.summit.core.Dim
 import app.summit.core.GlassCard
 import app.summit.core.Ice
 import app.summit.core.UnitPill
+import app.summit.core.RefreshBadge
 import app.summit.core.SettingsCorner
 import app.summit.core.Units
 import app.summit.core.rememberAuroraState
@@ -105,12 +107,15 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
     androidx.activity.compose.BackHandler(enabled = expanded) { expanded = false }
     androidx.compose.runtime.DisposableEffect(expanded) { app.summit.core.Chrome.hide(expanded); onDispose { app.summit.core.Chrome.hide(false) } }
     val borders = remember { Borders.load(ctx) }
+    // Pulling the page down asks for everything again at once (a saved loop is not reused, the retry wait is skipped).
+    var tick by remember { mutableIntStateOf(0) }
+    val pull = app.summit.core.rememberPullRefresh { tick++ }
 
-    LaunchedEffect(place.lat, place.lon, range, active) {
+    LaunchedEffect(place.lat, place.lon, range, active, tick) {
         if (!active) return@LaunchedEffect
         var fails = 0
         // A loop fetched less than 6 minutes ago (before swiping away and back) is reused, not fetched again.
-        RadarData.recent(place.lat, place.lon, range, 6 * 60_000L)?.let { set = it; error = null; delay(6 * 60_000L - RadarData.ageMs()) }
+        if (tick == 0) RadarData.recent(place.lat, place.lon, range, 6 * 60_000L)?.let { set = it; error = null; delay(6 * 60_000L - RadarData.ageMs()) }
         while (true) {
             loading = true
             try {
@@ -133,11 +138,11 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
         }
     }
     // The terrain picture is fetched only while it is switched on, once per place and range.
-    LaunchedEffect(place.lat, place.lon, range, terrainOn, active) {
+    LaunchedEffect(place.lat, place.lon, range, terrainOn, active, tick) {
         if (!active || !terrainOn) return@LaunchedEffect
         val t = terrain
         if (t != null && t.lat == place.lat && t.lon == place.lon && t.rangeKm == range) return@LaunchedEffect
-        RadarData.recentTerrain(place.lat, place.lon, range)?.let { terrain = it; return@LaunchedEffect }
+        if (tick == 0) RadarData.recentTerrain(place.lat, place.lon, range)?.let { terrain = it; return@LaunchedEffect }
         terrainError = false
         terrain = try { RadarData.loadTerrain(place.lat, place.lon, range).also { if (it == null) terrainError = true } }
             catch (e: CancellationException) { throw e } catch (e: Exception) { terrainError = true; null }
@@ -225,18 +230,19 @@ fun RadarHome(active: Boolean, onOpenSettings: () -> Unit = {}) {
             if (landscape) {
                 Row(Modifier.fillMaxSize().padding(horizontal = Dim.screenPad, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(Dim.gap)) {
                     map()
-                    Column(Modifier.weight(1f).fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.gap)) {
+                    Column(Modifier.weight(1f).fillMaxSize().nestedScroll(pull.connection).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dim.gap)) {
                         title(Modifier.padding(end = 130.dp))
                         controls(Modifier.fillMaxWidth())
                     }
                 }
             } else {
-                Column(Modifier.fillMaxSize().verticalScroll(pageScroll).padding(horizontal = Dim.screenPad)) {
+                Column(Modifier.fillMaxSize().nestedScroll(pull.connection).verticalScroll(pageScroll).padding(horizontal = Dim.screenPad)) {
                     title(Modifier.height(headerH))
                     map(); Box(Modifier.height(Dim.gap)); controls(Modifier.fillMaxWidth()); Box(Modifier.height(Dim.screenPad + 24.dp))
                 }
             }
         }
+        RefreshBadge(pull)
         SettingsCorner(onOpenSettings) { pageScroll.value }
         UnitPill(if (legendSnow) Units.snowUnit else if (Units.inches) "in" else "mm") { pageScroll.value }
         if (expanded) {
