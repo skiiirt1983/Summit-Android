@@ -83,8 +83,8 @@ private fun Big(text: String, size: Int = 44, color: Color = Ice.White) {
 }
 
 @Composable
-private fun Sub(text: String, color: Color = Ice.Pale, size: Int = 13) =
-    Text(text, color = color, fontSize = size.sp)
+private fun Sub(text: String, color: Color = Ice.Pale, size: Int = 13, modifier: Modifier = Modifier) =
+    Text(text, color = color, fontSize = size.sp, modifier = modifier)
 
 /**
  * A looping 0..1 value, returned as State so it is read while DRAWING (not composing): the card
@@ -380,8 +380,9 @@ fun WindCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
         Column(Modifier.align(Alignment.TopEnd).offset(y = (-30).dp), horizontalAlignment = Alignment.End) {
             Big("${app.summit.core.Units.speed(w.windKmh).roundToInt()}", 26)
             Sub("${app.summit.core.Units.speedUnit} ${compass(w.windDir)}", size = 10)
-            Sub("Gusts ${app.summit.core.Units.speed(w.gustKmh).roundToInt()}", size = 10)
         }
+        // Gusts sit in the bottom corner, clear of the compass in both orientations.
+        Sub("Gusts ${app.summit.core.Units.speed(w.gustKmh).roundToInt()} ${app.summit.core.Units.speedUnit}", size = 10, modifier = Modifier.align(Alignment.BottomEnd))
     }
 }
 
