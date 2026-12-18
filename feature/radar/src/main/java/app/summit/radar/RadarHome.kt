@@ -376,7 +376,7 @@ private fun LegendBar(ticks: List<Pair<Double, Float>>, conv: (Double) -> Double
         ticks.forEach { (v, pos) ->
             val x = size.width * pos / (LEGEND.size - 1)
             val c = conv(v)
-            val txt = if (c >= 10) c.roundToInt().toString() else if (c >= 1) "%.1f".format(c).removeSuffix(".0") else "%.2f".format(c).removeSuffix("0")
+            val txt = if (c < 0.01) "<0.01" else if (c >= 10) c.roundToInt().toString() else if (c >= 1) "%.1f".format(c).removeSuffix(".0") else "%.2f".format(c).removeSuffix("0")
             val w = paint.measureText(txt)
             drawContext.canvas.nativeCanvas.drawText(txt, (x - w / 2).coerceIn(0f, size.width - w), barH + 16.dp.toPx(), paint)
         }

@@ -301,6 +301,8 @@ private fun apart(p: Pal): Pal {
         farHi = pushApart(p.farHi, skyAtFar, 0.06f), farLo = pushApart(p.farLo, skyAtFar, 0.06f),
         litHi = pushApart(p.litHi, skyAtPeak, 0.11f), litLo = pushApart(p.litLo, skyAtPeak, 0.11f),
         shadeHi = pushApart(p.shadeHi, skyAtPeak, 0.11f), shadeLo = pushApart(p.shadeLo, skyAtPeak, 0.11f),
+        // the bare rock near the summit is seen against the sky too
+        rockLit = pushApart(p.rockLit, skyAtPeak, 0.11f), rockDark = pushApart(p.rockDark, skyAtPeak, 0.08f),
     )
 }
 
