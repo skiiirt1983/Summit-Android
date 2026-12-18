@@ -367,6 +367,13 @@ fun WindCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
                 val p = Offset(c.x + (r - 34f) * cos(rad) - m.size.width / 2, c.y + (r - 34f) * sin(rad) - m.size.height / 2)
                 drawText(m, topLeft = p)
             }
+            // Gusts: bottom-right, centred vertically between the bottom of the compass and the bottom of the tile
+            val gm = measurer.measure("Gusts ${app.summit.core.Units.speed(w.gustKmh).roundToInt()} ${app.summit.core.Units.speedUnit}",
+                TextStyle(color = Ice.Pale, fontSize = 10.sp))
+            // the card's own padding lies below this canvas, so measure to the card's visible bottom edge
+            val tileBottom = size.height + 14.dp.toPx()
+            val gy = ((c.y + r) + tileBottom) / 2f - gm.size.height / 2f
+            drawText(gm, topLeft = Offset(size.width - gm.size.width, gy))
             // arrow points where the wind is going; it sways more the gustier the wind is
             val sway = swayDeg * gustAmp
             rotate((w.windDir + 180f) % 360f + sway, c) {
@@ -381,8 +388,6 @@ fun WindCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
             Big("${app.summit.core.Units.speed(w.windKmh).roundToInt()}", 26)
             Sub("${app.summit.core.Units.speedUnit} ${compass(w.windDir)}", size = 10)
         }
-        // Gusts sit in the bottom corner, clear of the compass in both orientations.
-        Sub("Gusts ${app.summit.core.Units.speed(w.gustKmh).roundToInt()} ${app.summit.core.Units.speedUnit}", size = 10, modifier = Modifier.align(Alignment.BottomEnd))
     }
 }
 
@@ -396,11 +401,13 @@ fun UvCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
     val colors = listOf(0xFF22C55E, 0xFF84CC16, 0xFFEAB308, 0xFFF59E0B, 0xFFF97316, 0xFFEF4444, 0xFFDC2626, 0xFFA855F7)
         .map { Color(it) }
     GlassCard(hz, modifier, "UV index", index) {
-        Column(Modifier.align(Alignment.CenterStart).padding(bottom = 26.dp)) {
+        val compact = LocalCompact.current
+        // In landscape the tile is short: the number and word sit at the top and the bar is thinner, so "Low" is never covered.
+        Column(Modifier.align(if (compact) Alignment.TopStart else Alignment.CenterStart).padding(bottom = if (compact) 0.dp else 26.dp)) {
             Big("${w.uv.roundToInt()}", 44)
             Sub(label)
         }
-        Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(22.dp)) {
+        Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(if (compact) 14.dp else 22.dp)) {
             val segW = size.width / colors.size
             colors.forEachIndexed { i, col ->
                 drawRoundRect(col, Offset(i * segW + 1.5f, size.height * 0.45f), Size(segW - 3f, size.height * 0.55f), CornerRadius(5f), alpha = 0.9f)
