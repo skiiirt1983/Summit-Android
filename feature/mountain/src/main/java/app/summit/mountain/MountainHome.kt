@@ -488,12 +488,20 @@ private fun BandChip(b: Band) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(deg(b.tempC), color = Ice.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-        Column(Modifier.padding(start = 8.dp)) {
-            Text(
+        // Both lines shrink to fit, so long custom names, feet and big numbers are never cut off.
+        Column(Modifier.padding(start = 8.dp).weight(1f)) {
+            androidx.compose.foundation.text.BasicText(
                 b.label.uppercase() + (b.elevationM?.let { "  ${app.summit.core.Units.len(it.toDouble()).roundToInt()} ${app.summit.core.Units.lenUnit}" } ?: ""),
-                color = Ice.Cyan, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, maxLines = 1,
+                maxLines = 1, softWrap = false,
+                style = androidx.compose.ui.text.TextStyle(color = Ice.Cyan, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp),
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = 10.sp, stepSize = 0.5.sp),
             )
-            Text("Feels ${deg(b.feelsC)}  -  ${app.summit.core.Units.speed(b.windKmh).roundToInt()} ${app.summit.core.Units.speedUnit}", color = Ice.Pale, fontSize = 11.sp, maxLines = 1)
+            androidx.compose.foundation.text.BasicText(
+                "Feels ${deg(b.feelsC)}  -  ${app.summit.core.Units.speed(b.windKmh).roundToInt()} ${app.summit.core.Units.speedUnit}",
+                maxLines = 1, softWrap = false,
+                style = androidx.compose.ui.text.TextStyle(color = Ice.Pale),
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 11.sp, stepSize = 0.5.sp),
+            )
         }
     }
 }

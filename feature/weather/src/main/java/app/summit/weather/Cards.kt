@@ -341,9 +341,11 @@ fun WindCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
     val measurer = rememberTextMeasurer()
     // Gusts close to the steady wind = it is blowing hard and constantly (big swings);
     // a big gap = calm with the odd gust (barely moves); in between = medium.
-    val ratio = (w.windKmh / w.gustKmh.coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
-    val strength = (w.gustKmh / 40.0).coerceIn(0.0, 1.0)
-    val gustAmp = (when { ratio > 0.8 -> 20.0; ratio > 0.55 -> 11.0; else -> 3.0 } * (0.35 + 0.65 * strength)).toFloat()
+    // The swing follows the gust speed itself (a gentle 4 degrees when calm, about 40 at 80 km/h and up),
+    // so strong gusts always show. A big gap between steady wind and gusts adds a little more.
+    val strength = (w.gustKmh / 80.0).coerceIn(0.0, 1.0)
+    val gap = ((w.gustKmh - w.windKmh) / 40.0).coerceIn(0.0, 1.0)
+    val gustAmp = (4.0 + 36.0 * strength + 6.0 * gap * strength).toFloat()
     val t1 = loop(2300, reverse = true)
     val t2 = loop(1370, reverse = true)
     GlassCard(hz, modifier, "Wind", index) {
@@ -378,6 +380,7 @@ fun WindCard(w: Weather, hz: AuroraState, modifier: Modifier, index: Int) {
         Column(Modifier.align(Alignment.TopEnd).offset(y = (-30).dp), horizontalAlignment = Alignment.End) {
             Big("${app.summit.core.Units.speed(w.windKmh).roundToInt()}", 26)
             Sub("${app.summit.core.Units.speedUnit} ${compass(w.windDir)}", size = 10)
+            Sub("Gusts ${app.summit.core.Units.speed(w.gustKmh).roundToInt()}", size = 10)
         }
     }
 }

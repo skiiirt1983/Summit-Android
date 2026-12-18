@@ -404,14 +404,17 @@ fun GlassCard(
         Column(Modifier.fillMaxSize().padding(inset)) {
             if (title != null) {
                 val compact = LocalCompact.current
-                Text(
+                // shrinks a little rather than being cut off
+                androidx.compose.foundation.text.BasicText(
                     title.uppercase(),
-                    color = Ice.Pale,
-                    fontSize = if (compact) 10.sp else 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = if (compact) 1.sp else 1.6.sp,
+                    style = androidx.compose.ui.text.TextStyle(
+                        color = Ice.Pale, fontWeight = FontWeight.SemiBold,
+                        letterSpacing = if (compact) 1.sp else 1.6.sp,
+                    ),
                     maxLines = 1,
                     softWrap = false,
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                        minFontSize = 7.sp, maxFontSize = if (compact) 10.sp else 11.sp, stepSize = 0.5.sp),
                 )
                 Spacer(Modifier.height(Dim.titleGap))
             }
